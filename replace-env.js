@@ -1,49 +1,35 @@
 const fs = require('fs');
 const path = require('path');
 
-// Asegurar que el directorio de environments exista
 const envDir = './src/environments';
 if (!fs.existsSync(envDir)) {
-    fs.mkdirSync(envDir, { recursive: true });
-    console.log(`Directorio creado: ${envDir}`);
+  fs.mkdirSync(envDir, { recursive: true });
+  console.log(`Directorio creado: ${envDir}`);
 }
 
-// Valor por defecto si no viene ninguna variable de entorno
 const apiUrl = process.env.API_URL || 'https://ms.teamcellmania.com';
+const realtimeUrl = process.env.REALTIME_URL || 'https://realtime.teamcellmania.com';
 
-// 1. Configuración para Producción (environment.prod.ts)
-const targetProdPath = path.join(envDir, 'environment.prod.ts');
-const envProdConfigFile = `export const environment = {
-  production: true,
-  apiUrl: '${apiUrl}'
+const build = (production, api, realtime) => `export const environment = {
+  production: ${production},
+  apiUrl: '${api}',
+  realtimeUrl: '${realtime}',
 };
 `;
 
-fs.writeFile(targetProdPath, envProdConfigFile, function (err) {
-    if (err) {
-        console.error("Error al generar environment.prod.ts:", err);
-    } else {
-        console.log(`[OK] Generado/Actualizado: ${targetProdPath} con apiUrl: ${apiUrl}`);
-    }
-});
+// 1. Producción (siempre se regenera)
+const prodPath = path.join(envDir, 'environment.prod.ts');
+fs.writeFileSync(prodPath, build(true, apiUrl, realtimeUrl));
+console.log(`[OK] ${prodPath} -> api: ${apiUrl} | realtime: ${realtimeUrl}`);
 
-// 2. Configuración Normal / Desarrollo (environment.ts)
-const targetDevPath = path.join(envDir, 'environment.ts');
-const envDevConfigFile = `export const environment = {
-  production: false,
-  apiUrl: '${apiUrl}'
-};
-`;
-
-// Si no existe environment.ts, lo creamos
-if (!fs.existsSync(targetDevPath)) {
-    fs.writeFile(targetDevPath, envDevConfigFile, function (err) {
-        if (err) {
-            console.error("Error al generar environment.ts:", err);
-        } else {
-            console.log(`[OK] Creado por primera vez: ${targetDevPath}`);
-        }
-    });
+// 2. Desarrollo (solo si no existe)
+const devPath = path.join(envDir, 'environment.ts');
+if (!fs.existsSync(devPath)) {
+  fs.writeFileSync(
+    devPath,
+    build(false, 'http://localhost:3000', 'http://localhost:3002')
+  );
+  console.log(`[OK] Creado por primera vez: ${devPath}`);
 } else {
-    console.log(`[INFO] El archivo ${targetDevPath} ya existe, se omite su sobrescritura local.`);
+  console.log(`[INFO] ${devPath} ya existe, se omite.`);
 }
