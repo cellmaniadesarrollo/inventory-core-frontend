@@ -33,6 +33,7 @@ export interface CreateInvoiceRequest {
   lines: InvoiceLineRequest[];
   payments: InvoicePaymentRequest[];
   tip?: number;
+  autoPrint?: boolean;
 }
 
 export interface Invoice {

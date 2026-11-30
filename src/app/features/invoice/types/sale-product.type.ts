@@ -99,6 +99,7 @@ export interface CreateSaleReceiptRequest {
   }[];
   paymentMethod: string;
   total: number;
+  autoPrint?: boolean;
 }
 
 // ---------- Retorno de recibos ----------
