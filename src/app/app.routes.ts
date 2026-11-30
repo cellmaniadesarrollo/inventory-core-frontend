@@ -17,6 +17,10 @@ export const routes: Routes = [
                 loadComponent: () => import('./features/dashboard/dashboard').then(m => m.Dashboard),
             },
             {
+                path: 'facturas',
+                loadChildren: () => import('./features/invoice/invoices.routes').then((m) => m.INVOICES_ROUTES),
+            },
+            {
                 path: 'productos',
                 loadChildren: () =>
                     import('./features/products/products.routes').then(m => m.PRODUCTS_ROUTES),
@@ -40,6 +44,11 @@ export const routes: Routes = [
                 path: 'firmas',
                 loadChildren: () => 
                     import('./features/signature/signature.routes').then((m) => m.SIGNATURE_ROUTES),
+            },
+            {
+                path: 'clientes',
+                loadChildren: () => 
+                    import('./features/clients/clients.routes').then((m) => m.CLIENTS_ROUTES),
             },
         ],
     },
