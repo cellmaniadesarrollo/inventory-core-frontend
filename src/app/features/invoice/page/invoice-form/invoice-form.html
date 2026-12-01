@@ -90,7 +90,12 @@
         </div>
       </div>
 
-      <app-scan-search placeholder="Buscar por SKU o escanear QR" (scanned)="onScan($event)" (searched)="onSearch($event)" />
+      <app-scan-search
+        placeholder="Buscar por SKU o escanear QR"
+        (scanned)="onScan($event)"
+        (searched)="onSearch($event)"
+        (input)="onTyping($event)"
+      />
       @if (looking()) {
         <p class="text-xs text-text-subtle">Buscando producto...</p>
       }

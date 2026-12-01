@@ -16,6 +16,7 @@ import {
   startWith,
   switchMap,
   tap,
+  timer,
 } from 'rxjs';
 import { AuthService } from '../../../../core/services/auth.service';
 import { ScanSearch } from '../../../../shared/components/scan-search/scan-search';
@@ -113,6 +114,9 @@ export class InvoiceForm {
 
   /** Texto que escribe el usuario en el buscador de comprador. */
   private readonly buyerTerm$ = new Subject<string>();
+
+  /** Búsqueda de producto: lo escrito (con espera) y el Enter (inmediato). */
+  private readonly productSearch$ = new Subject<{ term: string; enter: boolean }>();
 
   /** Vienen de GET /customers/billing/form-catalogs (el mismo del feature clients). */
   readonly idTypes = signal<{ code: string; name: string }[]>([]);
@@ -308,6 +312,43 @@ export class InvoiceForm {
         this.buyerEmpty.set(list.length === 0);
       });
 
+    // Búsqueda de producto mientras se escribe: espera 300 ms y cancela la petición anterior.
+    // Enter busca de inmediato, y si hay un único resultado lo agrega directo.
+    this.productSearch$
+      .pipe(
+        map((e) => ({ term: e.term.trim(), enter: e.enter })),
+        switchMap((e) => {
+          if (!e.term || (e.term.length < 2 && !e.enter)) {
+            this.candidates.set([]);
+            this.looking.set(false);
+            return of(null);
+          }
+          this.looking.set(true);
+          this.notice.set(null);
+          this.error.set(null);
+          return timer(e.enter ? 0 : 300).pipe(
+            switchMap(() => this.sales.search({ q: e.term, source: 'MANUAL' })),
+            map((res) => ({ e, res, err: null as any })),
+            catchError((err) => of({ e, res: null as SaleSearchResponse | null, err })),
+          );
+        }),
+        takeUntilDestroyed(),
+      )
+      .subscribe((r) => {
+        if (!r) return;
+        this.looking.set(false);
+        if (r.err) {
+          const msg = r.err?.error?.message;
+          this.error.set((Array.isArray(msg) ? msg.join(', ') : msg) ?? 'No se pudo consultar el producto.');
+          return;
+        }
+        const options = this.toOptions(r.res!);
+        this.candidates.set([]);
+        if (options.length === 0) this.notice.set('Sin resultados.');
+        else if (r.e.enter && options.length === 1) this.addOption(options[0]);
+        else this.candidates.set(options);
+      });
+
     const branchId = (this.auth.user() as any)?.branchId as string | undefined;
     if (branchId) {
       this.emissionApi.listMine(branchId).subscribe({
@@ -472,8 +513,18 @@ export class InvoiceForm {
     });
   }
 
+  /** Enter en el buscador: busca de inmediato; con un único resultado lo agrega. */
   onSearch(term: string) {
-    this.lookup({ q: term, source: 'MANUAL' });
+    this.productSearch$.next({ term, enter: true });
+  }
+
+  /**
+   * Cada tecla del buscador de producto. El evento `input` del campo interno
+   * sube hasta <app-scan-search>, así que no hace falta tocar ese componente.
+   */
+  onTyping(e: Event) {
+    const t = e.target;
+    if (t instanceof HTMLInputElement) this.productSearch$.next({ term: t.value, enter: false });
   }
 
   private lookup(query: SaleSearchQuery) {
