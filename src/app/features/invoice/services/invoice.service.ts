@@ -17,4 +17,5 @@ export class InvoicesService {
   correct(id: string, body: CorrectInvoiceRequest) { return this.http.post<CorrectInvoiceResponse>(`${this.base}/${id}/correct`, body); }
   createCreditNote(body: CreateCreditNoteRequest) { return this.http.post<InvoiceCreated>(`${this.base}/credit-notes`, body); }
   retry(id: string) { return this.http.post<{ id: string; statusCode: string }>(`${this.base}/${id}/retry`, {}); }
+  print(id: string) { return this.http.post<{ queued: boolean }>(`${this.base}/${id}/print`, {}); }
 }

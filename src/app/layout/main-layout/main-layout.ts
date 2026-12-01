@@ -1,6 +1,7 @@
-import { Component, effect, HostListener, inject, signal } from '@angular/core';
+import { Component, computed, effect, HostListener, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
+import { ACCESS } from '../../core/constants/groups';
 import { ThemeToggle } from '../../shared/components/theme-toggle/theme-toggle/theme-toggle';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
@@ -36,12 +37,14 @@ const ICONS = {
 interface MenuChild {
   label: string;
   path: string;
+  roles?: readonly string[];
 }
 
 interface MenuItem {
   label: string;
   icon: string;
   path?: string;
+  roles?: readonly string[];
   children?: MenuChild[];
 }
 
@@ -59,25 +62,45 @@ export class MainLayout {
   readonly collapsed = signal(this.readCollapsed());
   readonly mobileOpen = signal(false);
 
-  readonly menu: MenuItem[] = [
-    { label: 'Dashboard', path: '/dashboard', icon: ICONS.dashboard },
-    { label: 'Clientes', path: '/clientes', icon: ICONS.clients },
-    { label: 'Facturas', path: '/facturas', icon: ICONS.invoices },
-    { label: 'Productos', path: '/productos', icon: ICONS.products },
-    { label: 'Proveedores', path: '/proveedores', icon: ICONS.suppliers },
-    { label: 'Ingresos', path: '/ingresos', icon: ICONS.receipts },
-    { label: 'Movimientos', path: '/movimientos', icon: ICONS.movements },
-    { label: 'Firmas', path: '/firmas', icon: ICONS.signature },
-    { label: 'Cancelaciones', path: '/movimientos/cancelaciones', icon: ICONS.cancellations },
+  // Agrega o ajusta `roles` si tu objeto `ACCESS` tiene claves específicas para cancelaciones o Shopify
+  private readonly allMenu: MenuItem[] = [
+    { label: 'Dashboard', path: '/dashboard', icon: ICONS.dashboard, roles: ACCESS.dashboard },
+    { label: 'Clientes', path: '/clientes', icon: ICONS.clients, roles: ACCESS.clients },
+    { label: 'Facturas', path: '/facturas', icon: ICONS.invoices, roles: ACCESS.invoices },
+    { label: 'Productos', path: '/productos', icon: ICONS.products, roles: ACCESS.products },
+    { label: 'Proveedores', path: '/proveedores', icon: ICONS.suppliers, roles: ACCESS.suppliers },
+    { label: 'Ingresos', path: '/ingresos', icon: ICONS.receipts, roles: ACCESS.receipts },
+    { label: 'Movimientos', path: '/movimientos', icon: ICONS.movements, roles: ACCESS.movements },
+    { label: 'Firmas', path: '/firmas', icon: ICONS.signature, roles: ACCESS.signature },
+    {
+      label: 'Cancelaciones',
+      path: '/movimientos/cancelaciones',
+      icon: ICONS.cancellations,
+      roles: (ACCESS as Record<string, readonly string[] | undefined>)['cancellations'] ?? ACCESS.movements,
+    },
     {
       label: 'Shopify',
       icon: ICONS.shopify,
+      roles: (ACCESS as Record<string, readonly string[] | undefined>)['shopify'],
       children: [
         { label: 'Credenciales', path: '/shopify' },
         { label: 'Productos', path: '/shopify/productos' },
       ],
     },
   ];
+
+  readonly menu = computed<MenuItem[]>(() => {
+    return this.allMenu
+      .filter(item => !item.roles?.length || this.auth.hasAnyGroup(item.roles))
+      .map(item => {
+        if (!item.children) return item;
+        const allowedChildren = item.children.filter(
+          child => !child.roles?.length || this.auth.hasAnyGroup(child.roles)
+        );
+        return { ...item, children: allowedChildren };
+      })
+      .filter(item => !item.children || item.children.length > 0);
+  });
 
   readonly currentUrl = signal(this.router.url);
   readonly openGroups = signal<Set<string>>(new Set());
@@ -137,7 +160,7 @@ export class MainLayout {
   }
 
   private syncGroups(url: string) {
-    const active = this.menu.filter(i =>
+    const active = this.menu().filter(i =>
       i.children?.some(
         c => url === c.path || url.startsWith(c.path + '/') || url.startsWith(c.path + '?')
       )

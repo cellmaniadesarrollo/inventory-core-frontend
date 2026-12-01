@@ -4,10 +4,13 @@
       <h1 class="text-xl text-heading">Documentos</h1>
       <p class="text-sm text-body">{{ items().length }} documento(s)</p>
     </div>
-    <!-- NUEVO CAMBIO 1: dos botones en vez de uno -->
     <div class="flex gap-2">
-      <a routerLink="retornos/nuevo" class="rounded-lg border border-border px-4 py-2 text-sm hover:bg-surface-hover">Retorno</a>
-      <a routerLink="notas-credito/nueva" class="rounded-lg border border-border px-4 py-2 text-sm hover:bg-surface-hover">Nota de crédito</a>
+      @if (canManage()) {
+        <a routerLink="retornos/nuevo" class="rounded-lg border border-border px-4 py-2 text-sm hover:bg-surface-hover">Retorno</a>
+      }
+      @if (isAdmin()) {
+        <a routerLink="notas-credito/nueva" class="rounded-lg border border-border px-4 py-2 text-sm hover:bg-surface-hover">Nota de crédito</a>
+      }
       <a routerLink="nueva" class="btn-primary">Nueva venta</a>
     </div>
   </header>
@@ -22,6 +25,15 @@
   @if (retryError()) {
     <p class="rounded-xl border border-red-300/60 bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300">
       {{ retryError() }}
+    </p>
+  }
+
+  @if (printMsg(); as m) {
+    <p class="rounded-xl border px-4 py-3 text-sm"
+       [class]="m.ok
+         ? 'border-emerald-300/60 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+         : 'border-red-300/60 bg-red-500/10 text-red-700 dark:text-red-300'">
+      {{ m.text }}
     </p>
   }
 
@@ -43,124 +55,141 @@
   @if (loading()) {
     <p class="text-sm text-body">Cargando documentos...</p>
   } @else {
-    <div class="space-y-3">
-      @for (d of items(); track d.kind + d.id) {
-        <article class="surface-card p-4">
-          <div class="flex flex-wrap items-start justify-between gap-3">
-            <div class="min-w-0">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="rounded-full px-2 py-0.5 text-[11px] font-semibold" [class]="kindClass(d)">
-                  {{ kindLabel(d) }}
-                </span>
-                <h2 class="text-base font-semibold text-text">{{ d.number }}</h2>
-              </div>
-              <p class="mt-0.5 truncate text-sm text-body">
-                {{ d.buyerName }}@if (d.buyerIdNumber) { · {{ d.buyerIdNumber }} }
-              </p>
-              <p class="text-xs text-text-subtle">
-                Emitido el {{ date(d.issueDate) }}@if (d.buyerEmail) { · {{ d.buyerEmail }} }
-              </p>
+    <div class="surface-card divide-y divide-border">
+      @if (items().length) {
+        <div class="hidden gap-x-3 px-3 py-2 text-[11px] font-semibold uppercase text-text-subtle lg:grid lg:grid-cols-[8rem_minmax(0,1.3fr)_minmax(0,1.3fr)_9rem_7rem_6rem_2.5rem]">
+          <span>Documento</span>
+          <span>Cliente</span>
+          <span>Detalle</span>
+          <span>Emisión</span>
+          <span>Estado</span>
+          <span class="text-right">Total</span>
+          <span></span>
+        </div>
+      }
 
-              <!-- NUEVO CAMBIO 2: motivo y factura modificada, solo en notas de crédito -->
+      @for (d of items(); track d.kind + d.id) {
+        <article class="px-3 py-2">
+          <div class="grid grid-cols-2 items-center gap-x-3 gap-y-1 lg:grid-cols-[8rem_minmax(0,1.3fr)_minmax(0,1.3fr)_9rem_7rem_6rem_2.5rem]">
+            <div class="min-w-0">
+              <span class="inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold" [class]="kindClass(d)">
+                {{ kindLabel(d) }}
+              </span>
+              <p class="truncate text-xs font-semibold text-text" [title]="d.number">{{ d.number }}</p>
+            </div>
+
+            <div class="min-w-0">
+              <p class="truncate text-sm text-text" [title]="d.buyerName + ' ' + (d.buyerEmail ?? '')">{{ d.buyerName }}</p>
+              <p class="truncate text-xs text-text-subtle">{{ d.buyerIdNumber }}</p>
+            </div>
+
+            <div class="min-w-0 text-xs text-body">
+              @if (d.lines.length) {
+                <button type="button" (click)="openDetail(d)" class="block max-w-full truncate text-left hover:text-primary hover:underline">
+                  {{ +d.lines[0].quantity }} × {{ d.lines[0].description }}@if (d.lines.length > 1) { (+{{ d.lines.length - 1 }} más) }
+                </button>
+              }
               @if (d.kind === 'NOTA_CREDITO') {
-                <p class="text-xs text-text-subtle">
-                  Motivo: {{ d.reason }}@if (modifiedNumber(d); as n) { · Factura {{ n }} }
+                <p class="truncate text-text-subtle" [title]="d.reason">
+                  @if (modifiedNumber(d); as n) { Factura {{ n }} · } {{ d.reason }}
                 </p>
               }
-
               @if (d.kind === 'RETORNO' && relatedNumber(d); as n) {
-                <p class="text-xs text-text-subtle">Recibo original {{ n }}</p>
+                <p class="truncate text-text-subtle">Recibo original {{ n }}</p>
               }
             </div>
-            <div class="text-right">
-              <p class="text-base font-semibold text-text">{{ d.total }}</p>
-              <span class="mt-1 inline-block rounded-full px-2.5 py-1 text-xs font-semibold" [class]="statusClass(d)">
+
+            <div class="min-w-0 text-xs">
+              <p class="text-body">{{ date(d.issueDate) }} {{ time(d.createdAt) }}</p>
+              <p class="truncate text-text-subtle" [title]="d.createdByName ?? ''">{{ d.createdByName || 'Sin registro' }}</p>
+            </div>
+
+            <div>
+              <span class="inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold" [class]="statusClass(d)">
                 {{ statusLabel(d) }}
               </span>
             </div>
+
+            <p class="text-right text-sm font-semibold tabular-nums text-text">{{ d.total }}</p>
+
+            <div class="col-span-2 flex justify-end lg:col-span-1">
+              @if (canPrint(d)) {
+                <button type="button" class="rounded-lg p-1.5 text-primary hover:bg-surface-hover disabled:animate-pulse disabled:opacity-50"
+                        title="Imprimir" [attr.aria-label]="'Imprimir ' + d.number"
+                        [disabled]="printing() === d.id" (click)="print(d)">
+                  <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M7 8V3h10v5" />
+                    <path d="M7 17H4v-9h16v9h-3" />
+                    <path d="M7 14h10v7H7z" />
+                  </svg>
+                </button>
+              }
+            </div>
           </div>
 
-          @if (d.lines.length) {
-            <div class="mt-3 border-t border-border pt-2 text-sm">
-              @for (l of expanded() === d.id ? d.lines : d.lines.slice(0, 2); track l.id) {
-                <div class="flex justify-between gap-3 py-1">
-                  <div class="min-w-0">
-                    <p class="truncate text-text">{{ +l.quantity }} × {{ l.description }}</p>
-                    @if (expanded() === d.id) {
-                      <p class="text-xs text-text-subtle">
-                        {{ l.mainCode }} · P. unit. {{ +l.unitPrice }}@if (+l.discount) { · Desc. {{ l.discount }} }
-                      </p>
-                    }
-                  </div>
-                  <span class="text-text">{{ l.lineTotal }}</span>
-                </div>
-              }
-
-              @if (expanded() === d.id) {
-                <p class="mt-1 text-right text-xs text-body">
-                  Subtotal {{ d.subtotal }} · Descuento {{ d.discount }} · IVA {{ d.vat }}
+          @if (canRetry(d) || canCredit(d) || canReturn(d) || canFix(d) || d.errorMessage) {
+            <div class="mt-1 flex flex-wrap items-center justify-end gap-3 text-xs font-semibold text-primary">
+              @if (d.errorMessage || canFix(d)) {
+                <p class="mr-auto min-w-0 flex-1 truncate font-normal text-red-700 dark:text-red-300" [title]="d.errorMessage ?? ''">
+                  {{ d.errorMessage || 'La factura no fue autorizada por el SRI.' }}
                 </p>
               }
-
-              <button type="button" (click)="toggle(d.id)" class="mt-1 text-xs font-semibold text-primary hover:underline">
-                @if (expanded() === d.id) {
-                  Ver menos
-                } @else {
-                  Ver detalle@if (d.lines.length > 2) { (+{{ d.lines.length - 2 }} más) }
-                }
-              </button>
-            </div>
-          }
-
-          @if (canRetry(d)) {
-            <div class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-500/10 px-3 py-2">
-              <p class="text-xs text-amber-700 dark:text-amber-300">
-                Pendiente de envío o autorización del SRI.
-              </p>
-              <button type="button" class="btn-primary shrink-0 !px-3 !py-1.5 text-xs"
-                      [disabled]="retrying() === d.id" (click)="retry(d)">
-                {{ retrying() === d.id ? 'Reintentando...' : 'Reintentar envío' }}
-              </button>
-            </div>
-          }
-
-          <!-- NUEVO CAMBIO 3: enlace para emitir NC desde una factura autorizada -->
-          @if (canCredit(d)) {
-            <div class="mt-3 flex justify-end">
-              <a [routerLink]="['notas-credito/nueva', d.id]" class="text-xs font-semibold text-primary hover:underline">
-                Emitir nota de crédito
-              </a>
-            </div>
-          }
-
-          @if (canReturn(d)) {
-            <div class="mt-3 flex justify-end">
-              <a [routerLink]="['retornos/nuevo', d.id]" class="text-xs font-semibold text-primary hover:underline">
-                Devolver
-              </a>
-            </div>
-          }
-
-          @if (d.errorMessage || canFix(d)) {
-            <div class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-red-500/10 px-3 py-2">
-              <p class="min-w-0 text-xs text-red-700 dark:text-red-300">
-                {{ d.errorMessage || 'La factura no fue autorizada por el SRI.' }}
-              </p>
+              @if (canRetry(d)) {
+                <button type="button" class="hover:underline disabled:opacity-50" [disabled]="retrying() === d.id" (click)="retry(d)">
+                  {{ retrying() === d.id ? 'Reintentando...' : 'Reintentar envío' }}
+                </button>
+              }
               @if (canFix(d)) {
-                <a [routerLink]="['corregir', d.id]" class="btn-primary shrink-0 !px-3 !py-1.5 text-xs">
-                  Corregir y reenviar
-                </a>
+                <a [routerLink]="['corregir', d.id]" class="hover:underline">Corregir y reenviar</a>
+              }
+              @if (canCredit(d)) {
+                <a [routerLink]="['notas-credito/nueva', d.id]" class="hover:underline">Nota de crédito</a>
+              }
+              @if (canReturn(d)) {
+                <a [routerLink]="['retornos/nuevo', d.id]" class="hover:underline">Devolver</a>
               }
             </div>
           }
         </article>
       } @empty {
         @if (!error()) {
-          <div class="surface-card p-8 text-center">
-            <p class="text-sm text-body">Aún no hay documentos.</p>
-          </div>
+          <p class="p-8 text-center text-sm text-body">Aún no hay documentos.</p>
         }
       }
+    </div>
+  }
+
+  @if (detail(); as d) {
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" (click)="closeDetail()">
+      <div class="surface-card flex max-h-[85vh] w-full max-w-lg flex-col p-4"
+           role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+        <div class="flex items-center justify-between gap-3">
+          <h2 class="text-base font-semibold text-text">{{ kindLabel(d) }} {{ d.number }}</h2>
+          <button type="button" (click)="closeDetail()" class="text-xs font-semibold text-primary hover:underline">Cerrar</button>
+        </div>
+
+        <div class="mt-3 overflow-y-auto border-t border-border pt-2 text-sm">
+          @for (l of d.lines; track l.id) {
+            <div class="flex justify-between gap-3 py-1">
+              <div class="min-w-0">
+                <p class="text-text">{{ +l.quantity }} × {{ l.description }}</p>
+                <p class="text-xs text-text-subtle">
+                  {{ l.mainCode }} · P. unit. {{ +l.unitPrice }}@if (+l.discount) { · Desc. {{ l.discount }} }
+                </p>
+              </div>
+              <span class="text-text">{{ l.lineTotal }}</span>
+            </div>
+          }
+        </div>
+
+        <div class="mt-2 border-t border-border pt-2 text-right">
+          @if (d.subtotal !== null) {
+            <p class="text-xs text-body">Subtotal {{ d.subtotal }} · Descuento {{ d.discount }} · IVA {{ d.vat }}</p>
+          }
+          <p class="text-base font-semibold text-text">Total {{ d.total }}</p>
+        </div>
+      </div>
     </div>
   }
 </section>
