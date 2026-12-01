@@ -16,6 +16,7 @@ import {
   startWith,
   switchMap,
   tap,
+  timer,
 } from 'rxjs';
 import { AuthService } from '../../../../core/services/auth.service';
 import { ScanSearch } from '../../../../shared/components/scan-search/scan-search';
@@ -66,6 +67,9 @@ const round6 = (v: number) => Math.round(v * 1e6) / 1e6;
 /** Recibo: no desglosa IVA, el precio de la línea es el precio final (con IVA). */
 const withVat = (unitPrice: number) => round6(unitPrice * (1 + VAT_PCT / 100));
 
+/** Tope de compra para consumidor final (USD, con IVA), en centavos. */
+const CF_LIMIT_CENTS = 5000;
+
 function todayLocal(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -87,6 +91,8 @@ function toBuyer(c: BillingClient): Buyer {
   imports: [ReactiveFormsModule, RouterLink, ScanSearch],
   templateUrl: './invoice-form.html',
   styleUrl: './invoice-form.css',
+  // Escape cierra el modal de confirmación (si no está abierto, no hace nada).
+  host: { '(document:keydown.escape)': 'cancelConfirm()' },
 })
 export class InvoiceForm {
   private readonly fb = inject(NonNullableFormBuilder);
@@ -108,6 +114,9 @@ export class InvoiceForm {
 
   /** Texto que escribe el usuario en el buscador de comprador. */
   private readonly buyerTerm$ = new Subject<string>();
+
+  /** Búsqueda de producto: lo escrito (con espera) y el Enter (inmediato). */
+  private readonly productSearch$ = new Subject<{ term: string; enter: boolean }>();
 
   /** Vienen de GET /customers/billing/form-catalogs (el mismo del feature clients). */
   readonly idTypes = signal<{ code: string; name: string }[]>([]);
@@ -132,6 +141,8 @@ export class InvoiceForm {
   readonly emissionPoints = signal<EmissionPoint[]>([]);
   /** Punto elegido ('' = que el backend use el por defecto). */
   readonly emissionPointId = signal('');
+  /** true mientras se muestra el modal de confirmación. */
+  readonly confirming = signal(false);
 
   /** Elección del usuario (null = usar la sugerida). */
   private readonly printPick = signal<PrintChoice | null>(null);
@@ -209,6 +220,47 @@ export class InvoiceForm {
     return { invoice: fmt(inv), receipt: fmt(rec) };
   });
 
+  // ---------- Consumidor final: tope de $50 ----------
+
+  /** Consumidor final: tipo 07, o venta solo de recibo sin comprador elegido. */
+  readonly isFinalConsumer = computed(() => {
+    const b = this.buyer();
+    if (b) return b.idTypeCode === '07';
+    return this.preview().invoice.count === 0; // recibo anónimo
+  });
+
+  /** Total de la venta (factura + recibo), en centavos. */
+  readonly saleTotalCents = computed(
+    () => this.preview().invoice.totalCents + this.preview().receipt.totalCents,
+  );
+
+  readonly finalConsumerExceeded = computed(
+    () => this.isFinalConsumer() && this.saleTotalCents() > CF_LIMIT_CENTS,
+  );
+
+  readonly finalConsumerLimit = money(CF_LIMIT_CENTS);
+
+  /** Total de la venta en dólares, para mostrar. */
+  readonly saleTotal = computed(() => money(this.saleTotalCents()));
+
+  // ---------- Modal de confirmación ----------
+
+  /** Título del modal según lo que se va a emitir. */
+  readonly confirmTitle = computed(() => {
+    const p = this.preview();
+    if (p.invoice.count > 0 && p.receipt.count > 0) return '¿Emitir factura y recibo?';
+    if (p.invoice.count > 0) return '¿Emitir la factura?';
+    return '¿Emitir el recibo?';
+  });
+
+  /** Texto de la opción de impresión elegida. */
+  readonly printLabel = computed(
+    () => this.printOptions().find((o) => o.value === this.printChoice())?.label ?? 'No imprimir',
+  );
+
+  /** Nombre del comprador para el resumen del modal. */
+  readonly confirmBuyerName = computed(() => this.buyer()?.name || 'CONSUMIDOR FINAL');
+
   constructor() {
     this.api.vatRates().subscribe({
       next: (res) => this.rates.set(res.items),
@@ -258,6 +310,43 @@ export class InvoiceForm {
         const list = (res.items ?? []).map(toBuyer).filter((b) => b.idNumber || b.name);
         this.buyerResults.set(list);
         this.buyerEmpty.set(list.length === 0);
+      });
+
+    // Búsqueda de producto mientras se escribe: espera 300 ms y cancela la petición anterior.
+    // Enter busca de inmediato, y si hay un único resultado lo agrega directo.
+    this.productSearch$
+      .pipe(
+        map((e) => ({ term: e.term.trim(), enter: e.enter })),
+        switchMap((e) => {
+          if (!e.term || (e.term.length < 2 && !e.enter)) {
+            this.candidates.set([]);
+            this.looking.set(false);
+            return of(null);
+          }
+          this.looking.set(true);
+          this.notice.set(null);
+          this.error.set(null);
+          return timer(e.enter ? 0 : 300).pipe(
+            switchMap(() => this.sales.search({ q: e.term, source: 'MANUAL' })),
+            map((res) => ({ e, res, err: null as any })),
+            catchError((err) => of({ e, res: null as SaleSearchResponse | null, err })),
+          );
+        }),
+        takeUntilDestroyed(),
+      )
+      .subscribe((r) => {
+        if (!r) return;
+        this.looking.set(false);
+        if (r.err) {
+          const msg = r.err?.error?.message;
+          this.error.set((Array.isArray(msg) ? msg.join(', ') : msg) ?? 'No se pudo consultar el producto.');
+          return;
+        }
+        const options = this.toOptions(r.res!);
+        this.candidates.set([]);
+        if (options.length === 0) this.notice.set('Sin resultados.');
+        else if (r.e.enter && options.length === 1) this.addOption(options[0]);
+        else this.candidates.set(options);
       });
 
     const branchId = (this.auth.user() as any)?.branchId as string | undefined;
@@ -424,8 +513,18 @@ export class InvoiceForm {
     });
   }
 
+  /** Enter en el buscador: busca de inmediato; con un único resultado lo agrega. */
   onSearch(term: string) {
-    this.lookup({ q: term, source: 'MANUAL' });
+    this.productSearch$.next({ term, enter: true });
+  }
+
+  /**
+   * Cada tecla del buscador de producto. El evento `input` del campo interno
+   * sube hasta <app-scan-search>, así que no hace falta tocar ese componente.
+   */
+  onTyping(e: Event) {
+    const t = e.target;
+    if (t instanceof HTMLInputElement) this.productSearch$.next({ term: t.value, enter: false });
   }
 
   private lookup(query: SaleSearchQuery) {
@@ -588,25 +687,47 @@ export class InvoiceForm {
       }
       if (this.rates().length === 0) return 'No hay tarifas de IVA cargadas.';
       if (p.invoice.totalCents <= 0) return 'El total de la factura debe ser mayor a cero.';
-      if (v.buyerIdTypeCode === '07' && p.invoice.totalCents > 5000)
-        this.notice.set('Consumidor final: el SRI limita el monto; verifica el tope vigente.');
+    }
+    if (this.finalConsumerExceeded()) {
+      return `Consumidor final: la compra no puede superar $${this.finalConsumerLimit}. Selecciona un cliente con sus datos.`;
     }
     return null;
   }
 
+  /** Paso 1: valida y abre el modal de confirmación. No envía nada todavía. */
   save() {
-    if (this.saving()) return;
+    if (this.saving() || this.confirming()) return;
     const problem = this.validate();
     if (problem) {
       this.error.set(problem);
       return;
     }
     this.error.set(null);
+    this.confirming.set(true);
+  }
+
+  /** El usuario se arrepintió (botón Cancelar, clic fuera o Escape). */
+  cancelConfirm() {
+    if (this.saving()) return; // no se cierra mientras se envía
+    this.confirming.set(false);
+  }
+
+  /** Paso 2: el usuario confirmó; se emiten los documentos. */
+  confirmSave() {
+    if (this.saving()) return;
+    // Se revalida por si algo cambió mientras el modal estaba abierto.
+    const problem = this.validate();
+    if (problem) {
+      this.confirming.set(false);
+      this.error.set(problem);
+      return;
+    }
 
     // getRawValue incluye los controles deshabilitados (líneas bloqueadas).
     const v = this.form.getRawValue();
     const branchId = (this.auth.user() as any)?.branchId as string | undefined;
     if (!branchId) {
+      this.confirming.set(false);
       this.error.set('Tu sesión no tiene sucursal asignada.');
       return;
     }
@@ -682,13 +803,17 @@ export class InvoiceForm {
 
     // Ambos llevan clientRequestId: si uno falla, reintentar no duplica el otro.
     forkJoin([invoice$, receipt$]).subscribe({
-      next: () => this.router.navigate(['/facturas']),
+      next: () => {
+        this.confirming.set(false);
+        this.router.navigate(['/facturas']);
+      },
       error: (err) => {
         const msg = err?.error?.message;
         this.error.set(
           (Array.isArray(msg) ? msg.join(', ') : msg) ?? 'No se pudo guardar. Puedes reintentar sin duplicar.',
         );
         this.saving.set(false);
+        this.confirming.set(false);
       },
     });
   }
