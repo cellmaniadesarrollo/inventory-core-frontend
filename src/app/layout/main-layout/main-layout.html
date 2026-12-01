@@ -1,7 +1,7 @@
 <!-- Menú reutilizable -->
 <ng-template #navLinks let-compact="compact">
   <nav class="flex-1 space-y-1 overflow-y-auto p-3">
-    @for (item of menu; track item.path) {
+    @for (item of menu(); track item.path) {
       <a
         [routerLink]="item.path"
         routerLinkActive="nav-item-active"

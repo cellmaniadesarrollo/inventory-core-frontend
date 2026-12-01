@@ -5,8 +5,12 @@
       <p class="text-sm text-body">{{ items().length }} documento(s)</p>
     </div>
     <div class="flex gap-2">
-      <a routerLink="retornos/nuevo" class="rounded-lg border border-border px-4 py-2 text-sm hover:bg-surface-hover">Retorno</a>
-      <a routerLink="notas-credito/nueva" class="rounded-lg border border-border px-4 py-2 text-sm hover:bg-surface-hover">Nota de crédito</a>
+      @if (canManage()) {
+        <a routerLink="retornos/nuevo" class="rounded-lg border border-border px-4 py-2 text-sm hover:bg-surface-hover">Retorno</a>
+      }
+      @if (isAdmin()) {
+        <a routerLink="notas-credito/nueva" class="rounded-lg border border-border px-4 py-2 text-sm hover:bg-surface-hover">Nota de crédito</a>
+      }
       <a routerLink="nueva" class="btn-primary">Nueva venta</a>
     </div>
   </header>

@@ -7,6 +7,7 @@ import { SalesService } from '../../services/sales.service';
 import { InvoiceDetailLine, InvoiceStatus } from '../../types/invoice.type';
 import { RealtimeService } from '../../../../core/services/realtime.service';
 import { AuthService } from '../../../../core/services/auth.service';
+import { MANAGEMENT_GROUPS } from '../../../../core/constants/groups';
 
 type DocKind = 'FACTURA' | 'RECIBO' | 'NOTA_CREDITO' | 'NOTA_DEBITO' | 'RETORNO';
 
@@ -134,6 +135,7 @@ export class InvoiceList {
   private readonly realtime = inject(RealtimeService);
   private readonly auth = inject(AuthService);
   readonly isAdmin = this.auth.isAdmin;
+  readonly canManage = computed(() => this.auth.hasAnyGroup(MANAGEMENT_GROUPS));
   readonly expanded = signal<string | null>(null);
   readonly retrying = signal<string | null>(null);
   readonly retryError = signal<string | null>(null);
@@ -312,7 +314,7 @@ export class InvoiceList {
   }
 
   canCredit(d: DocItem) {
-    return d.kind === 'FACTURA' && d.statusCode === 'AUT';
+    return this.isAdmin() && d.kind === 'FACTURA' && d.statusCode === 'AUT';
   }
 
   /** Número de la factura modificada, si está en la lista cargada. */
@@ -321,7 +323,7 @@ export class InvoiceList {
   }
 
   canReturn(d: DocItem) {
-    return d.kind === 'RECIBO' && d.statusCode === 'EMITIDO';
+    return this.canManage() && d.kind === 'RECIBO' && d.statusCode === 'EMITIDO';
   }
 
   relatedNumber(d: DocItem): string | null {

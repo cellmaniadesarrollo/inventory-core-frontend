@@ -1,5 +1,7 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/guards/auth.guard';
+import { roleGuard } from './core/guards/role.guard';
+import { ACCESS } from './core/constants/groups';
 
 export const routes: Routes = [
     {
@@ -14,40 +16,56 @@ export const routes: Routes = [
             { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
             {
                 path: 'dashboard',
+                canActivate: [roleGuard],
+                data: { roles: ACCESS.dashboard },
                 loadComponent: () => import('./features/dashboard/dashboard').then(m => m.Dashboard),
             },
             {
                 path: 'facturas',
+                canActivate: [roleGuard],
+                data: { roles: ACCESS.invoices },
                 loadChildren: () => import('./features/invoice/invoices.routes').then((m) => m.INVOICES_ROUTES),
             },
             {
                 path: 'productos',
+                canActivate: [roleGuard],
+                data: { roles: ACCESS.products },
                 loadChildren: () =>
                     import('./features/products/products.routes').then(m => m.PRODUCTS_ROUTES),
             },
             {
-                path: 'proveedores', // O 'suppliers', según el nombre de la URL que prefieras
+                path: 'proveedores',
+                canActivate: [roleGuard],
+                data: { roles: ACCESS.suppliers },
                 loadChildren: () =>
                     import('./features/suppliers/suppliers.routes').then(m => m.SUPPLIERS_ROUTES),
             },
             {
                 path: 'ingresos',
+                canActivate: [roleGuard],
+                data: { roles: ACCESS.receipts },
                 loadChildren: () =>
                     import('./features/receipts/receipts.routes').then(m => m.RECEIPTS_ROUTES),
             },
             {
                 path: 'movimientos',
+                canActivate: [roleGuard],
+                data: { roles: ACCESS.movements },
                 loadChildren: () =>
                     import('./features/stock-vouchers/stock-vouchers.routes').then(m => m.STOCK_VOUCHERS_ROUTES),
             },
             {
                 path: 'firmas',
-                loadChildren: () => 
+                canActivate: [roleGuard],
+                data: { roles: ACCESS.signature },
+                loadChildren: () =>
                     import('./features/signature/signature.routes').then((m) => m.SIGNATURE_ROUTES),
             },
             {
                 path: 'clientes',
-                loadChildren: () => 
+                canActivate: [roleGuard],
+                data: { roles: ACCESS.clients },
+                loadChildren: () =>
                     import('./features/clients/clients.routes').then((m) => m.CLIENTS_ROUTES),
             },
         ],
