@@ -42,13 +42,17 @@ export const routes: Routes = [
             },
             {
                 path: 'firmas',
-                loadChildren: () => 
+                loadChildren: () =>
                     import('./features/signature/signature.routes').then((m) => m.SIGNATURE_ROUTES),
             },
             {
                 path: 'clientes',
-                loadChildren: () => 
+                loadChildren: () =>
                     import('./features/clients/clients.routes').then((m) => m.CLIENTS_ROUTES),
+            },
+            {
+                path: 'shopify',
+                loadChildren: () => import('./features/shopify/shopify.routes').then(m => m.SHOPIFY_ROUTES),
             },
         ],
     },

@@ -1,0 +1,66 @@
+<div class="surface-card flex max-h-[90vh] flex-col overflow-hidden rounded-2xl">
+  <div class="flex items-center justify-between gap-3 border-b border-border/60 px-5 py-4">
+    <div class="min-w-0">
+      <h3 class="truncate text-base font-bold text-heading">
+        {{ isUpdate ? 'Actualizar en Shopify' : 'Publicar en Shopify' }}
+      </h3>
+      <p class="truncate text-xs text-text-subtle">{{ data.product.name }} · {{ data.product.sku }} · {{ envLabel }}</p>
+    </div>
+    <button type="button" (click)="close()" [disabled]="saving()" aria-label="Cerrar"
+      class="cursor-pointer rounded-lg p-1.5 text-text-subtle transition-colors hover:bg-surface-hover hover:text-heading disabled:opacity-40">
+      <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+      </svg>
+    </button>
+  </div>
+
+  <div class="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+    @if (error()) {
+    <div class="rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-sm text-red-600 dark:text-red-400" role="alert">{{ error() }}</div>
+    }
+
+    <p class="text-sm text-text-subtle">
+      Se enviarán a Shopify el precio y el stock actuales del producto.
+      @if (isUpdate) { Para solo actualizarlos, no agregues imágenes. }
+    </p>
+
+    <div>
+      <span class="mb-1.5 block text-sm font-medium text-heading">Imágenes (opcional, máx. {{ maxImages }})</span>
+      <label for="images"
+        class="flex cursor-pointer items-center justify-center rounded-xl border border-dashed border-border bg-surface/40 px-4 py-5 text-sm text-text-subtle transition-colors hover:border-primary hover:text-primary"
+        [class.pointer-events-none]="saving() || files().length >= maxImages"
+        [class.opacity-50]="saving() || files().length >= maxImages">
+        Elegir imágenes
+      </label>
+      <input id="images" type="file" accept="image/*" multiple class="sr-only" (change)="onFiles($event)"
+        [disabled]="saving() || files().length >= maxImages" />
+    </div>
+
+    @if (files().length) {
+    <ul class="divide-y divide-border/50 rounded-xl border border-border/60">
+      @for (f of files(); track $index) {
+      <li class="flex items-center justify-between gap-3 px-3.5 py-2 text-sm">
+        <div class="min-w-0">
+          <p class="truncate text-heading" [attr.title]="f.name">{{ f.name }}</p>
+          <p class="text-xs text-text-subtle">{{ sizeLabel(f) }}</p>
+        </div>
+        <button type="button" (click)="remove($index)" [disabled]="saving()" aria-label="Quitar imagen"
+          class="cursor-pointer rounded-lg p-1 text-text-subtle transition-colors hover:bg-surface-hover hover:text-heading disabled:opacity-40">
+          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </li>
+      }
+    </ul>
+    }
+  </div>
+
+  <div class="flex items-center justify-end gap-2 border-t border-border/60 px-5 py-3">
+    <button type="button" (click)="close()" [disabled]="saving()"
+      class="cursor-pointer rounded-xl border border-border bg-surface px-4 py-2 text-sm font-semibold text-heading hover:bg-surface-hover disabled:opacity-40">Cancelar</button>
+    <button type="button" (click)="save()" [disabled]="saving()" class="btn-primary rounded-xl px-4 py-2 text-sm font-semibold disabled:opacity-60">
+      {{ saving() ? 'Enviando...' : (isUpdate ? 'Actualizar' : 'Publicar') }}
+    </button>
+  </div>
+</div>
