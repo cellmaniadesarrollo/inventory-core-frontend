@@ -75,6 +75,7 @@
       }
 
       <p class="text-xs text-text-subtle">El comprador es obligatorio solo si hay productos o servicios facturables. La fecha de emisión es la del momento en que se guarda.</p>
+      <p class="text-xs text-text-subtle">Consumidor final: la compra no puede superar ${{ finalConsumerLimit }}.</p>
     </div>
 
     <!-- Detalle -->
@@ -256,9 +257,84 @@
       </div>
     </div>
 
+    @if (finalConsumerExceeded()) {
+      <div class="rounded-xl border border-red-300/60 bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300">
+        Consumidor final: la compra no puede superar ${{ finalConsumerLimit }} (total actual: ${{ saleTotal() }}).
+        Elige un cliente con sus datos o reduce el detalle.
+      </div>
+    }
+
     <div class="flex justify-end gap-3">
       <a routerLink="/facturas" class="rounded-xl border border-border px-5 py-2.5 text-sm font-semibold text-text hover:bg-surface-hover">Cancelar</a>
-      <button type="submit" class="btn-primary" [disabled]="saving() || lines.length === 0">{{ saving() ? 'Guardando...' : 'Guardar' }}</button>
+      <button type="submit" class="btn-primary" [disabled]="saving() || lines.length === 0 || finalConsumerExceeded()">
+        {{ saving() ? 'Guardando...' : 'Guardar' }}
+      </button>
     </div>
   </form>
+
+  <!-- Modal de confirmación -->
+  @if (confirming()) {
+    <div
+      class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      (click)="cancelConfirm()"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="confirm-title"
+        class="surface-card w-full max-w-md space-y-4 p-5 shadow-xl"
+        (click)="$event.stopPropagation()"
+      >
+        <div class="space-y-1">
+          <h2 id="confirm-title" class="text-lg font-semibold text-heading">{{ confirmTitle() }}</h2>
+          <p class="text-sm text-body">Revisa el resumen. Una vez emitido, el documento no se puede deshacer fácilmente.</p>
+        </div>
+
+        <div class="space-y-3 rounded-xl border border-border bg-surface-hover p-3 text-sm">
+          <div class="flex justify-between gap-3">
+            <span class="text-body">Comprador</span>
+            <span class="text-right font-medium text-text">{{ confirmBuyerName() }}</span>
+          </div>
+
+          @if (preview().invoice.count > 0) {
+            <div class="flex justify-between gap-3">
+              <span class="text-body">Factura SRI ({{ preview().invoice.count }})</span>
+              <span class="font-semibold text-text">${{ preview().invoice.total }}</span>
+            </div>
+          }
+          @if (preview().receipt.count > 0) {
+            <div class="flex justify-between gap-3">
+              <span class="text-body">Recibo ({{ preview().receipt.count }})</span>
+              <span class="font-semibold text-text">${{ preview().receipt.total }}</span>
+            </div>
+          }
+          @if (preview().invoice.count > 0 && preview().receipt.count > 0) {
+            <div class="flex justify-between gap-3 border-t border-border pt-2 font-semibold">
+              <span class="text-heading">Total de la venta</span>
+              <span class="text-text">${{ saleTotal() }}</span>
+            </div>
+          }
+
+          <div class="flex justify-between gap-3 border-t border-border pt-2">
+            <span class="text-body">Imprimir</span>
+            <span class="text-text">{{ printLabel() }}</span>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-3">
+          <button
+            type="button"
+            (click)="cancelConfirm()"
+            [disabled]="saving()"
+            class="rounded-xl border border-border px-5 py-2.5 text-sm font-semibold text-text hover:bg-surface-hover disabled:opacity-60"
+          >
+            Cancelar
+          </button>
+          <button type="button" (click)="confirmSave()" [disabled]="saving()" class="btn-primary">
+            {{ saving() ? 'Emitiendo...' : 'Sí, emitir' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
 </section>
