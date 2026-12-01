@@ -7,6 +7,7 @@ import { SalesService } from '../../services/sales.service';
 import { InvoiceDetailLine, InvoiceStatus } from '../../types/invoice.type';
 import { RealtimeService } from '../../../../core/services/realtime.service';
 import { AuthService } from '../../../../core/services/auth.service';
+import { MANAGEMENT_GROUPS } from '../../../../core/constants/groups';
 
 type DocKind = 'FACTURA' | 'RECIBO' | 'NOTA_CREDITO' | 'NOTA_DEBITO' | 'RETORNO';
 
@@ -134,9 +135,12 @@ export class InvoiceList {
   private readonly realtime = inject(RealtimeService);
   private readonly auth = inject(AuthService);
   readonly isAdmin = this.auth.isAdmin;
+  readonly canManage = computed(() => this.auth.hasAnyGroup(MANAGEMENT_GROUPS));
   readonly expanded = signal<string | null>(null);
   readonly retrying = signal<string | null>(null);
-  readonly retryError = signal<string | null>(null);  
+  readonly retryError = signal<string | null>(null);
+  readonly printing = signal<string | null>(null);
+  readonly printMsg = signal<{ ok: boolean; text: string } | null>(null);
 
   readonly all = signal<DocItem[]>([]);
   readonly loading = signal(true);
@@ -176,6 +180,33 @@ export class InvoiceList {
         const msg = e?.error?.message;
         this.retryError.set(Array.isArray(msg) ? msg.join(' ') : (msg ?? 'No se pudo reintentar.'));
         this.reload();
+      },
+    });
+  }
+
+  canPrint(d: DocItem) {
+    return (d.kind === 'FACTURA' && d.statusCode === 'AUT')
+        || (d.kind === 'RECIBO' && d.statusCode === 'EMITIDO');
+  }
+  
+  print(d: DocItem) {
+    if (this.printing()) return;
+    this.printing.set(d.id);
+    this.printMsg.set(null);
+    const req = d.kind === 'FACTURA' ? this.api.print(d.id) : this.sales.printReceipt(d.id);
+    req.subscribe({
+      next: () => {
+        this.printing.set(null);
+        this.printMsg.set({ ok: true, text: `${d.number} enviado a la impresora.` });
+        setTimeout(() => this.printMsg.set(null), 4000);
+      },
+      error: (e) => {
+        this.printing.set(null);
+        const msg = e?.error?.message;
+        this.printMsg.set({
+          ok: false,
+          text: Array.isArray(msg) ? msg.join(' ') : (msg ?? 'No se pudo imprimir.'),
+        });
       },
     });
   }
@@ -283,7 +314,7 @@ export class InvoiceList {
   }
 
   canCredit(d: DocItem) {
-    return d.kind === 'FACTURA' && d.statusCode === 'AUT';
+    return this.isAdmin() && d.kind === 'FACTURA' && d.statusCode === 'AUT';
   }
 
   /** Número de la factura modificada, si está en la lista cargada. */
@@ -292,7 +323,7 @@ export class InvoiceList {
   }
 
   canReturn(d: DocItem) {
-    return d.kind === 'RECIBO' && d.statusCode === 'EMITIDO';
+    return this.canManage() && d.kind === 'RECIBO' && d.statusCode === 'EMITIDO';
   }
 
   relatedNumber(d: DocItem): string | null {
