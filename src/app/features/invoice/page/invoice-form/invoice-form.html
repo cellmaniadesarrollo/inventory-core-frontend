@@ -221,6 +221,16 @@
             Punto de emisión: <span class="font-medium text-text">{{ p.code }} · {{ p.name }}</span>
           </p>
         }
+
+        @if (lines.length > 0) {
+          <label for="f-print" class="mb-1.5 mt-3 block text-sm font-medium text-heading">Imprimir al guardar</label>
+          <select id="f-print" class="input-field" (change)="setPrint($any($event.target).value)">
+            @for (o of printOptions(); track o.value) {
+              <option [value]="o.value" [selected]="o.value === printChoice()">{{ o.label }}</option>
+            }
+          </select>
+          <p class="mt-1.5 text-xs text-text-subtle">La factura se imprime cuando el SRI la autoriza; el recibo, al guardar.</p>
+        }
       </div>
 
       <div class="space-y-4 text-sm">

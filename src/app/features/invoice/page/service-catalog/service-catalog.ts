@@ -6,6 +6,7 @@ import { Subscription, forkJoin } from 'rxjs';
 import { ServiceDialog, ServiceDialogData } from '../../components/service-dialog/service-dialog';
 import { ServicesCatalogService } from '../../services/services-catalogs.service';
 import { BillingService, ServiceType } from '../../types/billing-service.type';
+import { AuthService } from '../../../../core/services/auth.service';
 
 @Component({
   selector: 'app-service-catalog',
@@ -15,6 +16,7 @@ import { BillingService, ServiceType } from '../../types/billing-service.type';
 export class ServiceCatalog {
   private readonly api = inject(ServicesCatalogService);
   private readonly dialog = inject(Dialog);
+  private readonly auth = inject(AuthService);
   private loadSub?: Subscription;
 
   readonly services = signal<BillingService[]>([]);
@@ -25,9 +27,13 @@ export class ServiceCatalog {
   private q = '';
   private serviceTypeId = '';
 
-  constructor() {
-    this.load();
-  }
+constructor() {
+  console.log('ServiceCatalog cargado');
+  console.log('user:', this.auth.user());
+  console.log('isAdmin:', this.auth.isAdmin());
+
+  this.load();
+}
 
   load() {
     this.loadSub?.unsubscribe();
@@ -65,7 +71,13 @@ export class ServiceCatalog {
 
   open(service?: BillingService) {
     this.dialog
-      .open<BillingService | boolean, ServiceDialogData>(ServiceDialog, { data: { types: this.types(), service } })
+      .open<BillingService | boolean, ServiceDialogData>(ServiceDialog, {
+        data: {
+          types: this.types(),
+          service,
+          canCreateType: this.auth.isAdmin(),
+        },
+      })
       .closed.subscribe((changed) => {
         if (changed) this.load();
       });

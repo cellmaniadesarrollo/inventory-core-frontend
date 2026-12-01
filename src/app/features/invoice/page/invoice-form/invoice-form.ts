@@ -56,6 +56,7 @@ interface Buyer {
 
 const cents = (v: number) => Math.round((Number.isFinite(v) ? v : 0) * 100 + Number.EPSILON);
 const money = (c: number) => (c / 100).toFixed(2);
+type PrintChoice = 'NONE' | 'INVOICE' | 'RECEIPT' | 'BOTH';
 
 /** IVA fijo de las ventas. (ASUMIDO) código SRI '4' = 15%. */
 const VAT_CODE = '4';
@@ -131,6 +132,31 @@ export class InvoiceForm {
   readonly emissionPoints = signal<EmissionPoint[]>([]);
   /** Punto elegido ('' = que el backend use el por defecto). */
   readonly emissionPointId = signal('');
+
+  /** Elección del usuario (null = usar la sugerida). */
+  private readonly printPick = signal<PrintChoice | null>(null);
+
+  /** Opciones según lo que lleva la venta: solo se ofrece lo que se va a emitir. */
+  readonly printOptions = computed(() => {
+    const p = this.preview();
+    const opts: { value: PrintChoice; label: string }[] = [{ value: 'NONE', label: 'No imprimir' }];
+    if (p.invoice.count > 0) opts.push({ value: 'INVOICE', label: 'Factura' });
+    if (p.receipt.count > 0) opts.push({ value: 'RECEIPT', label: 'Recibo' });
+    if (p.invoice.count > 0 && p.receipt.count > 0) opts.push({ value: 'BOTH', label: 'Factura y recibo' });
+    return opts;
+  });
+
+  /** Si el usuario no eligió (o su elección ya no aplica), se sugiere imprimir todo lo que se emite. */
+  readonly printChoice = computed<PrintChoice>(() => {
+    const opts = this.printOptions();
+    const pick = this.printPick();
+    if (pick && opts.some((o) => o.value === pick)) return pick;
+    return opts[opts.length - 1].value;
+  });
+
+  setPrint(v: string) {
+    this.printPick.set(v as PrintChoice);
+  }
 
   readonly form = this.fb.group({
     buyerIdTypeCode: ['05'],
@@ -594,12 +620,17 @@ export class InvoiceForm {
     /** La fecha de emisión es la del momento de guardar; no se elige. */
     const issueDate = todayLocal();
 
+    const choice = this.printChoice();
+    const printInvoice = choice === 'INVOICE' || choice === 'BOTH';
+    const printReceipt = choice === 'RECEIPT' || choice === 'BOTH';
+
     const invoice$ = billable.length
       ? this.api.create({
           clientRequestId: this.invoiceRequestId,
           branchId,
           issueDate,
           emissionPointId: this.emissionPointId() || undefined,
+          autoPrint: printInvoice,
           buyerIdTypeCode: v.buyerIdTypeCode as CreateInvoiceRequest['buyerIdTypeCode'],
           buyerIdNumber: v.buyerIdNumber.trim(),
           buyerName: v.buyerName.trim(),
@@ -633,6 +664,7 @@ export class InvoiceForm {
           buyerIdNumber: opt(v.buyerIdNumber),
           buyerName: opt(v.buyerName),
           paymentMethod: v.paymentMethod,
+          autoPrint: printReceipt,
           total: Number(p.receipt.total),
           lines: rest.map((l) => ({
             productId: opt(l.productId),

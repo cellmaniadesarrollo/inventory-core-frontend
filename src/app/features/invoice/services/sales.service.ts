@@ -50,4 +50,8 @@ export class SalesService {
   createReturn(body: CreateReturnRequest) {
     return this.http.post<ReceiptListItem>(`${this.receiptsUrl}/returns`, body);
   }
+
+  printReceipt(id: string) {
+    return this.http.post<{ queued: boolean }>(`${this.receiptsUrl}/${id}/print`, {});
+  }
 }

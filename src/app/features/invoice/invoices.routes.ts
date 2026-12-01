@@ -1,10 +1,17 @@
 import { Routes } from '@angular/router';
 import { adminGuard } from '../../core/guards/admin.guard';
+import { roleGuard } from '../../core/guards/role.guard';
+import { MANAGEMENT_GROUPS } from '../../core/constants/groups';
 
 export const INVOICES_ROUTES: Routes = [
   { path: '', loadComponent: () => import('./page/invoice-list/invoice-list').then((m) => m.InvoiceList) },
   { path: 'nueva', loadComponent: () => import('./page/invoice-form/invoice-form').then((m) => m.InvoiceForm) },
-  { path: 'servicios', loadComponent: () => import('./page/service-catalog/service-catalog').then((m) => m.ServiceCatalog) },
+  {
+    path: 'servicios',
+    canActivate: [roleGuard],
+    data: { roles: MANAGEMENT_GROUPS },
+    loadComponent: () => import('./page/service-catalog/service-catalog').then((m) => m.ServiceCatalog),
+  },
   {
     path: 'corregir/:id',
     canActivate: [adminGuard],
@@ -22,10 +29,14 @@ export const INVOICES_ROUTES: Routes = [
   },
   {
     path: 'retornos/nuevo',
+    canActivate: [roleGuard],
+    data: { roles: MANAGEMENT_GROUPS },
     loadComponent: () => import('./page/return-form/return-form').then((m) => m.ReturnForm),
   },
   {
     path: 'retornos/nuevo/:id',
+    canActivate: [roleGuard],
+    data: { roles: MANAGEMENT_GROUPS },
     loadComponent: () => import('./page/return-form/return-form').then((m) => m.ReturnForm),
   },
 ];
