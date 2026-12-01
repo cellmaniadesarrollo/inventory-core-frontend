@@ -68,6 +68,10 @@ export const routes: Routes = [
                 loadChildren: () =>
                     import('./features/clients/clients.routes').then((m) => m.CLIENTS_ROUTES),
             },
+            {
+                path: 'shopify',
+                loadChildren: () => import('./features/shopify/shopify.routes').then(m => m.SHOPIFY_ROUTES),
+            },
         ],
     },
     { path: '**', redirectTo: 'login' },

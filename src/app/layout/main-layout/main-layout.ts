@@ -6,6 +6,7 @@ import { ThemeToggle } from '../../shared/components/theme-toggle/theme-toggle/t
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 import { NgTemplateOutlet } from '@angular/common';
+
 const COLLAPSED_KEY = 'inventario-sidebar-collapsed';
 
 // Paths de iconos (Heroicons outline, 24x24)
@@ -23,11 +24,29 @@ const ICONS = {
     'M9 3.75H6.912a2.25 2.25 0 00-2.15 1.588L2.35 13.177a2.25 2.25 0 00-.1.661V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18v-4.162c0-.224-.034-.447-.1-.661L19.24 5.338a2.25 2.25 0 00-2.15-1.588H15M2.25 13.5h3.86a2.25 2.25 0 012.012 1.244l.256.512a2.25 2.25 0 002.013 1.244h3.218a2.25 2.25 0 002.013-1.244l.256-.512a2.25 2.25 0 012.013-1.244h3.859M12 3v8.25m0 0l-3-3m3 3l3-3',
   signature:
     'M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z',
+  cancellations: 'M9.75 9.75l4.5 4.5m0-4.5l-4.5 4.5M21 12a9 9 0 11-18 0 9 9 0 0118 0z',
   clients:
     'M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z',
   invoices:
     'M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z',
+  shopify:
+    'M15.75 10.5V6a3.75 3.75 0 10-7.5 0v4.5m11.356-1.993l1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 01-1.12-1.243l1.264-12A1.125 1.125 0 015.513 7.5h12.974c.576 0 1.059.435 1.119 1.007z',
+  chevron: 'M19.5 8.25l-7.5 7.5-7.5-7.5',
 };
+
+interface MenuChild {
+  label: string;
+  path: string;
+  roles?: readonly string[];
+}
+
+interface MenuItem {
+  label: string;
+  icon: string;
+  path?: string;
+  roles?: readonly string[];
+  children?: MenuChild[];
+}
 
 @Component({
   imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, ThemeToggle],
@@ -43,20 +62,48 @@ export class MainLayout {
   readonly collapsed = signal(this.readCollapsed());
   readonly mobileOpen = signal(false);
 
-  private readonly allMenu = [
-    { label: 'Dashboard',   path: '/dashboard',   icon: ICONS.dashboard, roles: ACCESS.dashboard },
-    { label: 'Clientes',    path: '/clientes',    icon: ICONS.clients,   roles: ACCESS.clients },
-    { label: 'Facturas',    path: '/facturas',    icon: ICONS.invoices,  roles: ACCESS.invoices },
-    { label: 'Productos',   path: '/productos',   icon: ICONS.products,  roles: ACCESS.products },
+  // Agrega o ajusta `roles` si tu objeto `ACCESS` tiene claves específicas para cancelaciones o Shopify
+  private readonly allMenu: MenuItem[] = [
+    { label: 'Dashboard', path: '/dashboard', icon: ICONS.dashboard, roles: ACCESS.dashboard },
+    { label: 'Clientes', path: '/clientes', icon: ICONS.clients, roles: ACCESS.clients },
+    { label: 'Facturas', path: '/facturas', icon: ICONS.invoices, roles: ACCESS.invoices },
+    { label: 'Productos', path: '/productos', icon: ICONS.products, roles: ACCESS.products },
     { label: 'Proveedores', path: '/proveedores', icon: ICONS.suppliers, roles: ACCESS.suppliers },
-    { label: 'Ingresos',    path: '/ingresos',    icon: ICONS.receipts,  roles: ACCESS.receipts },
+    { label: 'Ingresos', path: '/ingresos', icon: ICONS.receipts, roles: ACCESS.receipts },
     { label: 'Movimientos', path: '/movimientos', icon: ICONS.movements, roles: ACCESS.movements },
-    { label: 'Firmas',      path: '/firmas',      icon: ICONS.signature, roles: ACCESS.signature },
+    { label: 'Firmas', path: '/firmas', icon: ICONS.signature, roles: ACCESS.signature },
+    {
+      label: 'Cancelaciones',
+      path: '/movimientos/cancelaciones',
+      icon: ICONS.cancellations,
+      roles: (ACCESS as Record<string, readonly string[] | undefined>)['cancellations'] ?? ACCESS.movements,
+    },
+    {
+      label: 'Shopify',
+      icon: ICONS.shopify,
+      roles: (ACCESS as Record<string, readonly string[] | undefined>)['shopify'],
+      children: [
+        { label: 'Credenciales', path: '/shopify' },
+        { label: 'Productos', path: '/shopify/productos' },
+      ],
+    },
   ];
 
-  readonly menu = computed(() =>
-    this.allMenu.filter(item => this.auth.hasAnyGroup(item.roles)),
-  );
+  readonly menu = computed<MenuItem[]>(() => {
+    return this.allMenu
+      .filter(item => !item.roles?.length || this.auth.hasAnyGroup(item.roles))
+      .map(item => {
+        if (!item.children) return item;
+        const allowedChildren = item.children.filter(
+          child => !child.roles?.length || this.auth.hasAnyGroup(child.roles)
+        );
+        return { ...item, children: allowedChildren };
+      })
+      .filter(item => !item.children || item.children.length > 0);
+  });
+
+  readonly currentUrl = signal(this.router.url);
+  readonly openGroups = signal<Set<string>>(new Set());
 
   constructor() {
     // Recordar estado del sidebar de escritorio
@@ -66,10 +113,15 @@ export class MainLayout {
       } catch { }
     });
 
-    // Cerrar el panel móvil al navegar
+    // Sincronizar grupo activo inicial y cerrar el panel móvil al navegar
+    this.syncGroups(this.router.url);
     this.router.events
       .pipe(filter(e => e instanceof NavigationEnd), takeUntilDestroyed())
-      .subscribe(() => this.mobileOpen.set(false));
+      .subscribe(e => {
+        this.mobileOpen.set(false);
+        this.currentUrl.set((e as NavigationEnd).urlAfterRedirects);
+        this.syncGroups((e as NavigationEnd).urlAfterRedirects);
+      });
   }
 
   // Una sola hamburguesa: según el ancho, colapsa (escritorio) o abre el panel (móvil)
@@ -83,6 +135,42 @@ export class MainLayout {
 
   closeMobile() {
     this.mobileOpen.set(false);
+  }
+
+  isOpen(item: MenuItem) {
+    return this.openGroups().has(item.label);
+  }
+
+  isGroupActive(item: MenuItem) {
+    const url = this.currentUrl();
+    return !!item.children?.some(
+      c => url === c.path || url.startsWith(c.path + '/') || url.startsWith(c.path + '?')
+    );
+  }
+
+  // Con el sidebar colapsado, el clic expande el sidebar y abre el grupo
+  onGroupClick(item: MenuItem, compact: boolean) {
+    if (compact) this.collapsed.set(false);
+    this.openGroups.update(s => {
+      const next = new Set(s);
+      if (compact || !next.has(item.label)) next.add(item.label);
+      else next.delete(item.label);
+      return next;
+    });
+  }
+
+  private syncGroups(url: string) {
+    const active = this.menu().filter(i =>
+      i.children?.some(
+        c => url === c.path || url.startsWith(c.path + '/') || url.startsWith(c.path + '?')
+      )
+    );
+    if (!active.length) return;
+    this.openGroups.update(s => {
+      const next = new Set(s);
+      active.forEach(i => next.add(i.label));
+      return next;
+    });
   }
 
   @HostListener('document:keydown.escape')
