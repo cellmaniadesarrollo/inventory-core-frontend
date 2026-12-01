@@ -19,6 +19,7 @@ interface DocItem {
   buyerIdNumber: string;
   issueDate: string;
   createdAt: string;
+  createdByName: string | null;
   total: string;
   statusCode: string;
   errorMessage: string | null;
@@ -89,6 +90,8 @@ const toInvoiceItem = (d: any): DocItem => ({
   buyerIdNumber: d.buyerIdNumber ?? '',
   issueDate: d.issueDate,
   createdAt: String(d.createdAt),
+  // Nombre de campo ASUMIDO: confirmar con el backend.
+  createdByName: d.createdByName ?? null,
   total: d.total,
   statusCode: d.statusCode,
   errorMessage: d.lastErrorMessage ?? null,
@@ -110,14 +113,16 @@ const toReceiptItem = (d: any): DocItem => ({
   buyerIdNumber: d.buyerIdNumber ?? '',
   issueDate: d.issueDate,
   createdAt: String(d.createdAt),
+  // Nombre de campo ASUMIDO: confirmar con el backend.
+  createdByName: d.createdByName ?? null,
   total: d.total,
   statusCode: d.statusCode,
   errorMessage: null,
   buyerEmail: null,
-  subtotal: null,
-  discount: null,
-  vat: null,
-  lines: [],
+  subtotal: d.subtotal ?? null,
+  discount: d.totalDiscount ?? null,
+  vat: d.vatValue ?? null,
+  lines: d.lines ?? [],
   reason: null,
   modifiedDocumentId: null,
   relatedReceiptId: d.relatedReceiptId ?? null,
@@ -128,6 +133,7 @@ const toReceiptItem = (d: any): DocItem => ({
   imports: [RouterLink],
   templateUrl: './invoice-list.html',
   styleUrl: './invoice-list.css',
+  host: { '(document:keydown.escape)': 'closeDetail()' },
 })
 export class InvoiceList {
   private readonly api = inject(InvoicesService);
@@ -136,7 +142,11 @@ export class InvoiceList {
   private readonly auth = inject(AuthService);
   readonly isAdmin = this.auth.isAdmin;
   readonly canManage = computed(() => this.auth.hasAnyGroup(MANAGEMENT_GROUPS));
-  readonly expanded = signal<string | null>(null);
+  private readonly detailKey = signal<string | null>(null);
+  /** Se deriva de la lista para que el modal se actualice con el tiempo real. */
+  readonly detail = computed(
+    () => this.all().find((d) => d.kind + d.id === this.detailKey()) ?? null,
+  );
   readonly retrying = signal<string | null>(null);
   readonly retryError = signal<string | null>(null);
   readonly printing = signal<string | null>(null);
@@ -305,8 +315,20 @@ export class InvoiceList {
     return `${d}/${m}/${y}`;
   }
 
-  toggle(id: string) {
-    this.expanded.update((x) => (x === id ? null : id));
+  /** Hora local de creación (HH:mm); vacío si no se puede interpretar. */
+  time(value: string): string {
+    const t = new Date(value);
+    return isNaN(t.getTime())
+      ? ''
+      : t.toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit', hour12: false });
+  }
+
+  openDetail(d: DocItem) {
+    this.detailKey.set(d.kind + d.id);
+  }
+
+  closeDetail() {
+    this.detailKey.set(null);
   }
 
   canFix(d: DocItem) {
