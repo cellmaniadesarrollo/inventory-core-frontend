@@ -11,6 +11,8 @@ import {
   UpdateBillingRequest,
 } from '../../types/clients.types';
 
+type InputFormat = 'upper' | 'lower' | 'digits';
+
 @Component({
   selector: 'app-client-billing-dialog',
   imports: [ReactiveFormsModule],
@@ -36,22 +38,25 @@ export class ClientBillingDialog {
   private readonly current = computed(() => this.client ?? this.existing());
   private readonly lookup$ = new Subject<string>();
 
+  /** Correo genérico para clientes que no tienen correo. */
+  private readonly defaultEmail = 'teamfacturamania@gmail.com';
+
   private readonly emailPhoneAddress = [
-    { key: 'mainEmail', label: 'Correo', type: 'email', full: true },
-    { key: 'cellphone', label: 'Celular', type: 'tel', full: false },
-    { key: 'phone', label: 'Teléfono', type: 'tel', full: false },
-    { key: 'address', label: 'Dirección', type: 'text', full: true },
+    { key: 'mainEmail', label: 'Correo', type: 'email', full: true, format: 'lower' },
+    { key: 'cellphone', label: 'Celular', type: 'tel', full: false, format: 'digits' },
+    { key: 'phone', label: 'Teléfono', type: 'tel', full: false, format: 'digits' },
+    { key: 'address', label: 'Dirección', type: 'text', full: true, format: 'upper' },
   ] as const;
 
   private readonly naturalFields = [
-    { key: 'firstName', label: 'Nombres', type: 'text', full: false },
-    { key: 'lastName', label: 'Apellidos', type: 'text', full: false },
+    { key: 'firstName', label: 'Nombres', type: 'text', full: false, format: 'upper' },
+    { key: 'lastName', label: 'Apellidos', type: 'text', full: false, format: 'upper' },
     ...this.emailPhoneAddress,
   ] as const;
 
   private readonly juridicaFields = [
-    { key: 'firstName', label: 'Razón social', type: 'text', full: false },
-    { key: 'tradeName', label: 'Nombre comercial', type: 'text', full: false },
+    { key: 'firstName', label: 'Razón social', type: 'text', full: false, format: 'upper' },
+    { key: 'tradeName', label: 'Nombre comercial', type: 'text', full: false, format: 'upper' },
     ...this.emailPhoneAddress,
   ] as const;
 
@@ -89,7 +94,7 @@ export class ClientBillingDialog {
     firstName: [this.client?.firstName ?? '', [Validators.required, Validators.pattern(/\S/)]],
     lastName: [this.client?.lastName ?? ''],
     tradeName: [this.client?.tradeName ?? ''],
-    mainEmail: [this.client?.mainEmail ?? '', [Validators.required, Validators.email]],
+    mainEmail: [(this.client?.mainEmail ?? '').toLowerCase(), [Validators.required, Validators.email]],
     cellphone: [this.client?.cellphone ?? '', [Validators.required, Validators.pattern(/\S/)]],
     phone: [this.client?.phone ?? ''],
     address: [this.client?.address ?? '', [Validators.required, Validators.pattern(/\S/)]],
@@ -161,6 +166,38 @@ export class ClientBillingDialog {
     return !!c && c.invalid && c.touched;
   }
 
+  /** Fuerza el formato mientras se escribe (o pega), conservando el cursor. */
+  format(event: Event, key: string, mode: InputFormat) {
+    const input = event.target as HTMLInputElement;
+    const original = input.value;
+    let formatted: string;
+
+    if (mode === 'upper') formatted = original.toUpperCase();
+    else if (mode === 'lower') formatted = original.toLowerCase().replace(/\s/g, '');
+    else formatted = original.replace(/\D/g, '');
+
+    if (formatted === original) return;
+
+    const pos = input.selectionStart ?? formatted.length;
+    const newPos = Math.max(0, pos - (original.length - formatted.length));
+    input.value = formatted;
+    try {
+      // los input type="email" no permiten setSelectionRange en algunos navegadores
+      input.setSelectionRange(newPos, newPos);
+    } catch {
+      /* se ignora: el cursor queda al final */
+    }
+    this.form.get(key)?.setValue(formatted);
+  }
+
+  /** Cliente sin correo: rellena el correo genérico. */
+  useDefaultEmail() {
+    const ctrl = this.form.controls.mainEmail;
+    ctrl.setValue(this.defaultEmail);
+    ctrl.markAsDirty();
+    ctrl.markAsTouched();
+  }
+
   private fillFrom(c: BillingClient) {
     this.existing.set(c);
     // emitEvent: false para que el cambio de tipo de persona no vacíe campos recién llenados
@@ -172,7 +209,7 @@ export class ClientBillingDialog {
         firstName: c.firstName ?? '',
         lastName: c.lastName ?? '',
         tradeName: c.tradeName ?? '',
-        mainEmail: c.mainEmail ?? '',
+        mainEmail: (c.mainEmail ?? '').toLowerCase(),
         cellphone: c.cellphone ?? '',
         phone: c.phone ?? '',
         address: c.address ?? '',
