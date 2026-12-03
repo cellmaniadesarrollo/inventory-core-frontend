@@ -65,8 +65,25 @@
             <label [for]="'bc-' + f.key" class="mb-1.5 block text-sm font-medium text-heading">
               {{ f.label }}@if (f.key === 'cellphone') { <span class="text-red-500"> *</span> }
             </label>
-            <input [id]="'bc-' + f.key" [type]="f.type" [formControlName]="f.key" class="input-field"
-              [class.border-red-400]="invalid(f.key)" />
+
+            @if (f.key === 'mainEmail') {
+              <div class="flex gap-2">
+                <input [id]="'bc-' + f.key" [type]="f.type" [formControlName]="f.key"
+                  (input)="format($event, f.key, f.format)" autocomplete="off"
+                  class="input-field min-w-0 flex-1" [class.border-red-400]="invalid(f.key)" />
+                <button type="button" (click)="useDefaultEmail()"
+                  title="Cliente sin correo: usar teamfacturamania@gmail.com"
+                  aria-label="Usar correo por defecto"
+                  class="shrink-0 rounded-xl border border-border px-3.5 text-base font-semibold text-text transition-colors hover:bg-surface-hover">
+                  &#64;
+                </button>
+              </div>
+            } @else {
+              <input [id]="'bc-' + f.key" [type]="f.type" [formControlName]="f.key"
+                [attr.inputmode]="f.format === 'digits' ? 'numeric' : null"
+                (input)="format($event, f.key, f.format)" class="input-field"
+                [class.border-red-400]="invalid(f.key)" />
+            }
           </div>
         }
 
