@@ -1,0 +1,17 @@
+ <div class="mb-1.5">
+      <div class="flex items-center gap-1.5">
+        <label [attr.for]="forId()" class="text-sm font-medium text-heading">{{ label() }}</label>
+        <button
+          type="button"
+          (click)="open.set(!open())"
+          [attr.aria-expanded]="open()"
+          [attr.aria-label]="'Ayuda: ' + label()"
+          class="flex h-4 w-4 cursor-pointer items-center justify-center rounded-full border border-border text-[10px] font-bold text-text-subtle transition-colors hover:border-primary hover:text-primary"
+        >
+          ?
+        </button>
+      </div>
+      @if (open()) {
+        <p class="mt-1.5 rounded-lg bg-primary-soft/40 px-2.5 py-1.5 text-xs text-body">{{ help() }}</p>
+      }
+    </div>

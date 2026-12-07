@@ -262,8 +262,10 @@
                     @for (f of s.fields; track f.key) {
                     <div class="group/field py-1.5">
                         @if (editing() !== f.key) {
+                        <!-- ========== MODO LECTURA ========== -->
                         <div class="flex items-start gap-2" [class.flex-col]="f.full" [class.gap-0.5]="f.full">
-                            <span class="shrink-0 pt-px text-[11px] text-text-subtle" [class.w-32]="!f.full">{{ f.label }}</span>
+                            <span class="shrink-0 pt-px text-[11px] text-text-subtle" [class.w-32]="!f.full"
+                                  [attr.title]="f.help ?? null">{{ f.label }}</span>
 
                             <div class="min-w-0 flex-1 text-sm font-semibold text-heading">
                                 @switch (f.key) {
@@ -277,6 +279,9 @@
                                 </div>
                                 }
                                 @case ('basePrice') {
+                                <span class="tabular-nums">{{ display(f.key) }}</span>
+                                }
+                                @case ('installationPrice') {
                                 <span class="tabular-nums">{{ display(f.key) }}</span>
                                 }
                                 @case ('description') {
@@ -298,9 +303,12 @@
                             }
                         </div>
                         } @else {
-                        <!-- Edición en línea -->
+                        <!-- ========== MODO EDICIÓN ========== -->
                         <div class="space-y-2 rounded-lg bg-primary-soft/30 p-2 ring-1 ring-primary/40">
                             <span class="text-[11px] font-medium text-text-subtle">{{ f.label }}</span>
+                            @if (f.help) {
+                            <p class="text-[11px] text-text-subtle">{{ f.help }}</p>
+                            }
 
                             @switch (f.kind) {
                             @case ('select') {
@@ -322,8 +330,11 @@
                                 (input)="setDraft($any($event.target).value)"></textarea>
                             }
                             @case ('number') {
-                            <input type="number" min="0" [step]="f.key === 'basePrice' ? '0.01' : '1'" class="input-field"
+                            <input type="number" min="0" [step]="f.key === 'basePrice' || f.key === 'installationPrice' ? '0.01' : '1'" class="input-field"
                                 [value]="draft()" (input)="setDraft($any($event.target).value)" />
+                            @if (f.key === 'installationPrice') {
+                            <p class="text-[11px] text-text-subtle">Déjalo vacío para quitar el precio. 0 = instalación gratis.</p>
+                            }
                             }
                             @case ('bool') {
                             <label class="flex cursor-pointer items-center gap-2 text-sm text-body">
