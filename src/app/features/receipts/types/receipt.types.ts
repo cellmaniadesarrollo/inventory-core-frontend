@@ -26,7 +26,16 @@ export interface LabeledOption<T extends string = string> {
     value: T;
     label: string;
 }
+export interface ReceiptShopifyItem {
+    productId: string;
+    status: string; // solo se conoce 'PUBLISHED'
+}
 
+export interface ReceiptShopifyResult {
+    ok: boolean;
+    message?: string; // viene cuando ok es false
+    items: ReceiptShopifyItem[];
+}
 // GET /receipts/new-data
 export interface ReceiptNewDataResponse {
     branch?: { id: string; name: string };
@@ -63,6 +72,8 @@ export interface CreateReceiptInventoryLine {
     supplierCode?: string;
     supplierDescription?: string;
     supplierQuantity?: number; // quantity del XML, en unidades del proveedor
+    installationPrice?: number | null; // actualiza el producto; omitido = no cambia
+    publishToShopify?: boolean;        // solo solicita; no se guarda
 }
 
 // CAMBIO: línea sin inventario (transporte, servicios, etc.)
@@ -129,6 +140,7 @@ export interface Receipt {
     payments?: ReceiptPayment[];
     replayed?: boolean;
     print?: ReceiptPrintResult; // solo si se pidió imprimir
+    shopify?: ReceiptShopifyResult; // solo si alguna línea pidió publicar (y no hay replay)
 }
 
 // ===== Productos =====
@@ -187,6 +199,7 @@ export interface ProductOption {
     defaults: ProductDefaults;
     lastReceipt: ProductLastReceipt | null;
     supplierCodes?: SupplierProductCode[];
+    installationPrice?: string | null;
 }
 
 export interface SearchProductsResponse {

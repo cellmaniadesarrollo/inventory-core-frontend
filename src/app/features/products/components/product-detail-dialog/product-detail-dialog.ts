@@ -6,16 +6,17 @@ import { AuditEntry, BillingMode, CompatModel, NewDataResponse, PageMeta, Produc
 import { ModelPicker } from '../model-picker/model-picker';
 import { ImageLightboxDialog, LightboxData } from '../../../../shared/components/image-lightbox-dialog/image-lightbox-dialog';
 import { CameraDialog } from '../../../../shared/components/camera-dialog/camera-dialog';
-
+import { PRODUCT_HELP } from '../product-help';
 
 // 1. Tipos base
 type EditKey =
   | 'name' | 'color' | 'quality' | 'upc' | 'description' | 'minStock' | 'warrantyDays'
-  | 'basePrice' | 'hasTax' | 'billingMode' | 'billableInRepairOrders' | 'usages' | 'models';
+  | 'basePrice' | 'installationPrice' | 'hasTax' | 'billingMode' | 'billableInRepairOrders'
+  | 'usages' | 'models';
 
 type FieldKind = 'select' | 'text' | 'textarea' | 'number' | 'bool' | 'billing' | 'usages' | 'models';
 
-interface Field { key: EditKey; label: string; kind: FieldKind; full?: boolean }
+interface Field { key: EditKey; label: string; kind: FieldKind; full?: boolean; help?: string }
 
 /** Imagen en espera de confirmación (aún no subida) */
 interface PendingImage { file: File; url: string }
@@ -27,13 +28,14 @@ const FIELDS: Field[] = [
   { key: 'quality', label: 'Calidad', kind: 'select' },
   { key: 'upc', label: 'Código de barras (UPC)', kind: 'text' },
   { key: 'description', label: 'Descripción', kind: 'textarea', full: true },
-  { key: 'basePrice', label: 'Precio base', kind: 'number' },
+  { key: 'basePrice', label: 'Precio base', kind: 'number', help: PRODUCT_HELP.basePrice },
+  { key: 'installationPrice', label: 'Precio de instalación', kind: 'number', help: PRODUCT_HELP.installationPrice },
   { key: 'minStock', label: 'Stock mínimo', kind: 'number' },
   { key: 'warrantyDays', label: 'Garantía (días)', kind: 'number' },
   { key: 'billingMode', label: 'Facturación', kind: 'billing' },
-  { key: 'hasTax', label: 'Incluye impuesto', kind: 'bool' },
-  { key: 'billableInRepairOrders', label: 'Facturable en reparaciones', kind: 'bool' },
-  { key: 'usages', label: 'Usos', kind: 'usages', full: true },
+  { key: 'hasTax', label: 'Aplica impuesto', kind: 'bool', help: PRODUCT_HELP.hasTax },
+  { key: 'billableInRepairOrders', label: 'Facturable en reparaciones', kind: 'bool', help: PRODUCT_HELP.billableInRepairOrders },
+  { key: 'usages', label: 'Usos', kind: 'usages', full: true, help: PRODUCT_HELP.usages },
   { key: 'models', label: 'Modelos compatibles', kind: 'models', full: true },
 ];
 
@@ -62,7 +64,7 @@ interface Section { title: string; icon: IconName; fields: Field[]; wide?: boole
 
 const SECTIONS: Section[] = [
   { title: 'Identificación', icon: 'tag', fields: [field('name'), field('color'), field('quality'), field('upc')] },
-  { title: 'Precio y facturación', icon: 'money', fields: [field('basePrice'), field('billingMode'), field('hasTax'), field('billableInRepairOrders')] },
+  { title: 'Precio y facturación', icon: 'money', fields: [field('basePrice'), field('installationPrice'), field('billingMode'), field('hasTax'), field('billableInRepairOrders')] },
   { title: 'Inventario', icon: 'box', fields: [field('minStock'), field('warrantyDays')] },
   { title: 'Usos', icon: 'grid', fields: [field('usages')] },
   { title: 'Descripción', icon: 'doc', fields: [field('description')], wide: true },
@@ -83,9 +85,9 @@ const ACTION_LABELS: Record<string, string> = {
 
 const FIELD_LABELS: Record<string, string> = {
   productNameId: 'Nombre', colorId: 'Color', qualityId: 'Calidad', upc: 'UPC',
-  description: 'Descripción', basePrice: 'Precio base', minStock: 'Stock mínimo',
-  warrantyDays: 'Garantía (días)', billingMode: 'Facturación', hasTax: 'Impuesto',
-  billableInRepairOrders: 'Facturable en reparaciones', modelIds: 'Modelos',
+  description: 'Descripción', basePrice: 'Precio base', installationPrice: 'Precio de instalación',
+  minStock: 'Stock mínimo', warrantyDays: 'Garantía (días)', billingMode: 'Facturación',
+  hasTax: 'Impuesto', billableInRepairOrders: 'Facturable en reparaciones', modelIds: 'Modelos',
   usageIds: 'Usos', status: 'Activo', code: 'Código', sku: 'SKU',
 };
 
@@ -112,6 +114,7 @@ const UNIT_STATUS_LABELS: Record<string, string> = {
 };
 
 const MOVEMENT_LABELS: Record<string, string> = { RECEIPT_IN: 'Entrada por recepción' };
+
 @Component({
   imports: [DatePipe, ModelPicker],
   selector: 'app-product-detail-dialog',
@@ -227,6 +230,7 @@ export class ProductDetailDialog {
       case 'upc': return d.upc ?? dash;
       case 'description': return d.description ?? dash;
       case 'basePrice': return Number(d.basePrice).toFixed(2);
+      case 'installationPrice': return d.installationPrice === null ? dash : Number(d.installationPrice).toFixed(2);
       case 'minStock': return String(d.minStock);
       case 'warrantyDays': return String(d.warrantyDays);
       case 'billingMode': return BILLING_LABELS[d.billingMode] ?? d.billingMode;
@@ -257,6 +261,7 @@ export class ProductDetailDialog {
       upc: d.upc ?? '',
       description: d.description ?? '',
       basePrice: Number(d.basePrice),
+      installationPrice: d.installationPrice === null ? '' : Number(d.installationPrice),
       minStock: d.minStock,
       warrantyDays: d.warrantyDays,
       billingMode: d.billingMode,
@@ -302,6 +307,9 @@ export class ProductDetailDialog {
       case 'name': return v ? null : 'Selecciona un nombre';
       case 'usages': return v.length ? null : 'Selecciona al menos un uso';
       case 'upc': return String(v).length > 100 ? 'Máximo 100 caracteres' : null;
+      case 'installationPrice':
+        if (v === '' || v === null) return null; // vacío = quitar el precio
+        return Number.isFinite(Number(v)) && Number(v) >= 0 ? null : 'Debe ser un número mayor o igual a 0';
       case 'basePrice':
       case 'minStock':
       case 'warrantyDays':
@@ -319,6 +327,9 @@ export class ProductDetailDialog {
       case 'upc': return { upc: String(v).trim() || null };
       case 'description': return { description: String(v).trim() || null };
       case 'basePrice': return { basePrice: Math.round(Number(v) * 100) / 100 };
+      case 'installationPrice':
+        // nunca se envía "": vacío => null (quita el precio); 0 => gratis
+        return { installationPrice: v === '' || v === null ? null : Math.round(Number(v) * 100) / 100 };
       case 'minStock': return { minStock: Math.floor(Number(v)) };
       case 'warrantyDays': return { warrantyDays: Math.floor(Number(v)) };
       case 'billingMode': return { billingMode: v as BillingMode };
@@ -543,7 +554,6 @@ export class ProductDetailDialog {
     const msg = e.error?.message;
     return Array.isArray(msg) ? msg.join(', ') : (msg ?? fallback);
   }
-
 
   // ===== Inventario =====
   readonly unitStatuses = computed(() =>

@@ -99,49 +99,74 @@
             }
           </div>
 
-          <!-- Fila 4: precio + facturación -->
+          <!-- Fila 4: precios -->
           <div>
-            <label for="price" class="mb-1.5 block text-sm font-medium text-heading">Precio base</label>
+            <app-field-label for="price" label="Precio base" [help]="help.basePrice" />
             <input id="price" type="number" step="0.01" min="0" formControlName="basePrice" class="input-field" />
           </div>
 
           <div>
-            <label for="billing" class="mb-1.5 block text-sm font-medium text-heading">Facturación</label>
-            <select id="billing" formControlName="billingMode" class="input-field">
-              <option value="no">No</option>
-              <option value="yes">Sí</option>
-              <option value="optional">Opcional</option>
-            </select>
+            <app-field-label for="installPrice" label="Precio de instalación" [help]="help.installationPrice" />
+            <input id="installPrice" type="number" step="0.01" min="0" formControlName="installationPrice"
+              placeholder="Sin precio" class="input-field" />
+            @if (form.controls.installationPrice.invalid) {
+              <p class="mt-1 text-xs text-red-500">Debe ser mayor o igual a 0</p>
+            }
           </div>
-<!-- Usos del producto -->
-<div class="sm:col-span-2">
-  <span class="mb-1.5 block text-sm font-medium text-heading">Dónde se usa *</span>
-  <div class="flex flex-wrap gap-x-6 gap-y-2 text-sm text-body">
-    @for (u of data()!.usages; track u.id) {
-      <label class="flex cursor-pointer items-center gap-2">
-        <input
-          type="checkbox"
-          class="h-4 w-4 rounded border-border accent-primary"
-          [checked]="isUsageSelected(u.id)"
-          (change)="toggleUsage(u.id)"
-        />
-        {{ u.name }}
-      </label>
-    }
-  </div>
-  @if (usagesInvalid()) {
-    <p class="mt-1 text-xs text-red-500">Selecciona al menos un uso</p>
-  }
-</div>
+
+          <!-- Usos del producto -->
+          <div class="sm:col-span-2">
+            <app-field-label label="Dónde se usa *" [help]="help.usages" />
+            <div class="flex flex-wrap gap-x-6 gap-y-2 text-sm text-body">
+              @for (u of data()!.usages; track u.id) {
+                <label class="flex cursor-pointer items-center gap-2">
+                  <input
+                    type="checkbox"
+                    class="h-4 w-4 rounded border-border accent-primary"
+                    [checked]="isUsageSelected(u.id)"
+                    (change)="toggleUsage(u.id)"
+                  />
+                  {{ u.name }}
+                </label>
+              }
+            </div>
+            @if (usagesInvalid()) {
+              <p class="mt-1 text-xs text-red-500">Selecciona al menos un uso</p>
+            }
+          </div>
+
           <!-- Opciones -->
-          <div class="flex flex-wrap gap-x-6 gap-y-2 text-sm text-body sm:col-span-2">
-            <label class="flex cursor-pointer items-center gap-2">
-              <input type="checkbox" formControlName="hasTax" class="h-4 w-4 rounded border-border accent-primary" />
-              Incluye impuesto
+          <div class="grid gap-3 text-sm text-body sm:col-span-2 sm:grid-cols-2">
+            <label class="flex cursor-pointer items-start gap-2">
+              <input type="checkbox" formControlName="hasTax" class="mt-0.5 h-4 w-4 rounded border-border accent-primary" />
+              <span>
+                <span class="font-medium text-heading">Aplica impuesto</span>
+                <span class="block text-xs text-text-subtle">{{ help.hasTax }}</span>
+              </span>
             </label>
-            <label class="flex cursor-pointer items-center gap-2">
-              <input type="checkbox" formControlName="billableInRepairOrders" class="h-4 w-4 rounded border-border accent-primary" />
-              Facturable en órdenes de reparación
+
+            <label class="flex cursor-pointer items-start gap-2">
+              <input type="checkbox" formControlName="priceIncludesTax" class="mt-0.5 h-4 w-4 rounded border-border accent-primary" />
+              <span>
+                <span class="font-medium text-heading">El precio incluye impuesto</span>
+                <span class="block text-xs text-text-subtle">{{ help.priceIncludesTax }}</span>
+              </span>
+            </label>
+
+            <label class="flex cursor-pointer items-start gap-2">
+              <input type="checkbox" formControlName="billableInSales" class="mt-0.5 h-4 w-4 rounded border-border accent-primary" />
+              <span>
+                <span class="font-medium text-heading">Facturable en ventas</span>
+                <span class="block text-xs text-text-subtle">{{ help.billableInSales }}</span>
+              </span>
+            </label>
+
+            <label class="flex cursor-pointer items-start gap-2" [class.opacity-50]="!form.controls.billableInSales.value">
+              <input type="checkbox" formControlName="billableInRepairOrders" class="mt-0.5 h-4 w-4 rounded border-border accent-primary" />
+              <span>
+                <span class="font-medium text-heading">Facturable en órdenes de reparación</span>
+                <span class="block text-xs text-text-subtle">{{ help.billableInRepairOrders }}</span>
+              </span>
             </label>
           </div>
 

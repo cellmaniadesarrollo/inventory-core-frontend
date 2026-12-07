@@ -7,7 +7,6 @@ import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angu
 import { Subscription, debounceTime, distinctUntilChanged } from 'rxjs';
 import { ProductsService } from '../../services/products.service';
 import {
-  BillingMode,
   CreateProductRequest,
   CreateProductResponse,
   NewDataResponse,
@@ -15,6 +14,8 @@ import {
   TrackingMode,
 } from '../../types/product.types';
 import { ImageUpload } from '../../../../shared/components/image-upload/image-upload';
+import { PRODUCT_HELP } from '../product-help';
+import { FieldLabel } from '../field-label/field-label';
 
 interface BrandColor {
   chip: string;
@@ -39,7 +40,7 @@ export interface SelectedModel extends ProductModel {
 }
 
 @Component({
-  imports: [ReactiveFormsModule, CdkOverlayOrigin, CdkConnectedOverlay, CdkScrollable, ImageUpload],
+  imports: [ReactiveFormsModule, CdkOverlayOrigin, CdkConnectedOverlay, CdkScrollable, ImageUpload, FieldLabel],
   selector: 'app-product-form-dialog',
   styleUrl: './product-form-dialog.css',
   templateUrl: './product-form-dialog.html',
@@ -54,7 +55,7 @@ export class ProductFormDialog {
   readonly loadingData = signal(true);
   readonly saving = signal(false);
   readonly error = signal<string | null>(null);
-
+  readonly help = PRODUCT_HELP;
   // ===== Formulario =====
   readonly form = this.fb.nonNullable.group({
     productNameId: ['', Validators.required],
@@ -65,9 +66,11 @@ export class ProductFormDialog {
     description: [''],
     trackingMode: ['QUANTITY' as TrackingMode],
     basePrice: [0, [Validators.min(0)]],
+    installationPrice: [null as number | null, [Validators.min(0)]],
     hasTax: [true],
-    billingMode: ['no' as BillingMode],
-    billableInRepairOrders: [false],
+    priceIncludesTax: [true],
+    billableInSales: [false],
+    billableInRepairOrders: [{ value: false, disabled: true }],
   });
 
   private readonly typeId = toSignal(this.form.controls.productTypeId.valueChanges, {
@@ -130,6 +133,15 @@ export class ProductFormDialog {
     this.search.valueChanges
       .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed())
       .subscribe(() => this.loadModels());
+
+    // billableInRepairOrders depende de billableInSales
+    this.form.controls.billableInSales.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(on => {
+        const c = this.form.controls.billableInRepairOrders;
+        if (on) c.enable({ emitEvent: false });
+        else { c.setValue(false); c.disable({ emitEvent: false }); }
+      });
 
     // Tipo DEVICE: seguimiento SERIAL bloqueado y un solo modelo
     effect(() => {
@@ -324,10 +336,6 @@ export class ProductFormDialog {
       this.form.markAllAsTouched();
       return;
     }
-    if (this.form.invalid || this.saving()) {
-      this.form.markAllAsTouched();
-      return;
-    }
     if (this.isDevice() && this.selected().length !== 1) {
       this.error.set('Un equipo completo debe tener exactamente un modelo');
       return;
@@ -343,8 +351,13 @@ export class ProductFormDialog {
       description: v.description.trim() || undefined,
       trackingMode: v.trackingMode,
       basePrice: Math.round((Number(v.basePrice) || 0) * 100) / 100,
+      installationPrice:
+        v.installationPrice === null || (v.installationPrice as unknown) === ''
+          ? undefined
+          : Math.round(Number(v.installationPrice) * 100) / 100,
       hasTax: v.hasTax,
-      billingMode: v.billingMode,
+      priceIncludesTax: v.priceIncludesTax,
+      billableInSales: v.billableInSales,
       billableInRepairOrders: v.billableInRepairOrders,
       usageIds: this.selectedUsageIds(),
       modelIds: this.selected().map(m => m.id),
@@ -372,7 +385,6 @@ export class ProductFormDialog {
     const msg = e.error?.message;
     return Array.isArray(msg) ? msg.join(', ') : (msg ?? fallback);
   }
-
 
   // ===== Usos =====
   readonly selectedUsageIds = signal<string[]>([]);
