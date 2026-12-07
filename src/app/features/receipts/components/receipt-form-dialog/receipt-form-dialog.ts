@@ -33,6 +33,8 @@ const newLine = () =>
     purchaseTaxRate: new FormControl<number | null>(null),
     salePrice: new FormControl<number | null>(null),
     warrantyDays: new FormControl(0, { nonNullable: true }),
+    installationPrice: new FormControl<number | null>(null),
+    publishToShopify: new FormControl(false, { nonNullable: true }),
     hasTax: new FormControl(false, { nonNullable: true }),
     priceIncludesTax: new FormControl(false, { nonNullable: true }),
     billableInSales: new FormControl(true, { nonNullable: true }),
@@ -207,6 +209,9 @@ export class ReceiptFormDialog {
     c.product.setValue(p);
     c.salePrice.setValue(Number(last?.salePrice ?? d.salePrice));
     c.warrantyDays.setValue(last?.warrantyDays ?? d.warrantyDays);
+    // Valor actual del producto; si la opción no lo trae (producto recién creado), queda vacío
+    c.installationPrice.setValue(p.installationPrice != null ? Number(p.installationPrice) : null);
+    c.publishToShopify.setValue(false);
     c.hasTax.setValue(d.hasTax);
     c.priceIncludesTax.setValue(d.priceIncludesTax);
     c.billableInSales.setValue(last?.billableInSales ?? d.billableInSales);
@@ -317,8 +322,11 @@ export class ReceiptFormDialog {
 
     const seen = new Set<string>();
     const codeTarget = new Map<string, string>();
+    const installByProduct = new Map<string, number | null>();
+
     for (const [i, l] of v.lines.entries()) {
       const n = `Línea ${i + 1}: `;
+
       if (l.affectsInventory) {
         if (!l.product) return n + 'selecciona un producto';
       } else if (!l.description.trim()) {
@@ -354,9 +362,21 @@ export class ReceiptFormDialog {
       if ((l.discount ?? 0) < 0 || (l.discount ?? 0) > (l.quantity ?? 0) * l.unitCost) return n + 'descuento no válido';
       if (l.purchaseTaxCode.length > 10) return n + 'el código de impuesto admite máximo 10 caracteres';
       if (l.purchaseTaxRate !== null && (l.purchaseTaxRate < 0 || l.purchaseTaxRate > 100)) return n + 'el IVA debe estar entre 0 y 100';
+
       if (l.affectsInventory) {
         if (l.salePrice === null || l.salePrice < 0) return n + 'precio de venta no válido';
         if (!Number.isInteger(l.warrantyDays) || l.warrantyDays < 0) return n + 'la garantía debe ser un entero mayor o igual a 0';
+
+        if (l.installationPrice !== null && (!Number.isFinite(l.installationPrice) || l.installationPrice < 0)) {
+          return n + 'el precio de instalación debe ser mayor o igual a 0';
+        }
+        // El mismo producto en varias líneas debe llevar el mismo precio de instalación
+        const inst = l.installationPrice === null ? null : Math.round(l.installationPrice * 100) / 100;
+        const pid = l.product!.id;
+        if (installByProduct.has(pid) && installByProduct.get(pid) !== inst) {
+          return n + `el producto ${l.product!.name} tiene precios de instalación distintos en el ingreso`;
+        }
+        installByProduct.set(pid, inst);
       }
     }
 
@@ -433,7 +453,11 @@ export class ReceiptFormDialog {
             ...common,
           };
         }
+
         const serial = l.product!.trackingMode === 'SERIAL';
+        const original = l.product!.installationPrice != null ? Number(l.product!.installationPrice) : null;
+        const install = l.installationPrice === null ? null : Math.round(l.installationPrice * 100) / 100;
+
         return {
           productId: l.product!.id,
           quantity: serial ? l.units.length : l.quantity!,
@@ -443,6 +467,9 @@ export class ReceiptFormDialog {
           priceIncludesTax: l.priceIncludesTax,
           billableInSales: l.billableInSales,
           billableInRepairOrders: l.billableInRepairOrders,
+          // Solo se envía si cambió: así no se pisa el producto con un valor viejo
+          ...(install !== original ? { installationPrice: install } : {}),
+          ...(l.publishToShopify ? { publishToShopify: true } : {}),
           ...(serial ? { units: l.units.map(u => ({ serials: u.map(s => s.trim()) })) } : {}),
           ...(src ? { supplierDescription: src.description, supplierQuantity: src.quantity } : {}),
           ...common,

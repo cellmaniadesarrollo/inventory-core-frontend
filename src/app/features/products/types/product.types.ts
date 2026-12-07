@@ -48,9 +48,13 @@ export interface CreateProductRequest {
     description?: string;
     trackingMode?: TrackingMode;
     basePrice?: number;
+    installationPrice?: number;          // omitido = null en el backend
     hasTax?: boolean;
+    priceIncludesTax?: boolean;
+    billableInSales?: boolean;
+    billableInRepairOrders?: boolean;    // exige billableInSales = true
+    /** @deprecated el create del MS no lo usa */
     billingMode?: BillingMode;
-    billableInRepairOrders?: boolean;
     minStock?: number;
     warrantyDays?: number;
     modelIds?: number[];
@@ -137,6 +141,7 @@ export interface ProductListItem {
     minStock: number;
     warrantyDays: number;
     basePrice: string; // llega como texto: "25.00"
+    installationPrice: string | null; // "15.50"
     hasTax: boolean;
     billingMode: BillingMode;
     billableInRepairOrders: boolean;
@@ -221,6 +226,7 @@ export interface ProductDetail {
     minStock: number;
     warrantyDays: number;
     basePrice: string;
+    installationPrice: string | null; // "15.50"
     hasTax: boolean;
     billingMode: BillingMode;
     billableInRepairOrders: boolean;
@@ -250,6 +256,9 @@ export interface UpdateProductRequest {
     warrantyDays?: number;
     modelIds?: number[];
     usageIds?: string[];
+    installationPrice?: number | null;   // no enviar = conserva, null = quita, 0 = gratis
+    priceIncludesTax?: boolean;
+    billableInSales?: boolean;
 }
 
 export interface HistoryPage {
