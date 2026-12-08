@@ -1,0 +1,175 @@
+<section class="space-y-5">
+  <div class="flex flex-wrap items-center justify-between gap-3 pb-1">
+    <div>
+      <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-heading">Transferencias</h2>
+      <p class="text-xs sm:text-sm text-text-subtle mt-0.5">
+        @if (meta(); as m) {
+        Un total de <span class="font-semibold text-heading">{{ m.total }}</span>
+        {{ m.total === 1 ? 'transferencia' : 'transferencias' }}.
+        } @else { Envíos de stock entre sucursales. }
+      </p>
+    </div>
+    <button type="button" (click)="openNew()"
+      class="btn-primary inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold shadow-md transition-all hover:shadow-lg active:scale-[0.99]">
+      <svg class="h-4 w-4 stroke-[2.5]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+      </svg>
+      Nueva transferencia
+    </button>
+  </div>
+
+  @if (notice()) {
+  <div class="flex items-center gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300 shadow-sm" role="status">
+    <span>{{ notice() }}</span>
+  </div>
+  }
+  @if (error()) {
+  <div class="flex items-start justify-between gap-3 rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-600 dark:text-red-400 shadow-sm" role="alert">
+    <span>{{ error() }}</span>
+    <button type="button" (click)="dismissError()" class="cursor-pointer rounded-lg p-1 hover:bg-red-500/20" aria-label="Cerrar aviso">✕</button>
+  </div>
+  }
+
+  <div class="rounded-2xl border border-border/70 bg-surface/60 backdrop-blur-md p-3.5 sm:p-4 shadow-sm space-y-3">
+    <!-- Pestañas -->
+    <div class="inline-flex gap-1 rounded-xl bg-surface-hover/70 p-1">
+      @for (t of [{ v: '', l: 'Todas' }, { v: 'OUTGOING', l: 'Enviadas' }, { v: 'INCOMING', l: 'Recibidas' }]; track t.v) {
+      <button type="button" (click)="setBox($any(t.v))"
+        class="cursor-pointer rounded-lg px-3.5 py-1.5 text-sm font-semibold transition-all"
+        [class]="query().box === t.v ? 'bg-surface text-primary shadow-sm ring-1 ring-border/60' : 'text-body hover:text-heading'">
+        {{ t.l }}
+      </button>
+      }
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2.5">
+      <div class="relative w-full sm:w-72 flex-shrink-0">
+        <input type="text" [formControl]="search" autocomplete="off" maxlength="100"
+          placeholder="Código de transferencia o SKU" aria-label="Buscar transferencias"
+          class="input-field pr-10 text-xs py-2 shadow-none focus:ring-2 focus:ring-primary/20" />
+        @if (searchText()) {
+        <button type="button" (click)="clearSearch()" aria-label="Borrar búsqueda"
+          class="absolute inset-y-0 right-3 flex cursor-pointer items-center text-text-subtle hover:text-heading">✕</button>
+        }
+      </div>
+      <div class="w-[calc(50%-0.3125rem)] sm:w-48 flex-shrink-0">
+        <select class="input-field text-xs py-2" (change)="setStatus($any($event.target).value)" aria-label="Filtrar por estado">
+          <option value="">Estado: Todos</option>
+          @for (s of ['SENT', 'RECEIVED_OK', 'RECEIVED_WITH_ISSUES']; track s) {
+          <option [value]="s" [selected]="query().status === s">{{ statusLabel($any(s)) }}</option>
+          }
+        </select>
+      </div>
+      @if (hasActive()) {
+      <button type="button" (click)="clear()"
+        class="ml-auto inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-primary/20 px-3 py-2 text-xs font-semibold text-primary hover:bg-primary/10">
+        Limpiar filtros
+      </button>
+      }
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+      <div>
+        <label for="sortBy" class="mb-1 block text-[11px] font-medium text-text-subtle uppercase tracking-wider">Ordenar por</label>
+        <div class="flex gap-1.5">
+          <select id="sortBy" class="input-field text-xs py-2 flex-1" (change)="setSortBy($any($event.target).value)">
+            <option value="createdAt" [selected]="query().sortBy === 'createdAt'">Fecha de registro</option>
+            <option value="code" [selected]="query().sortBy === 'code'">Código</option>
+          </select>
+          <button type="button" (click)="toggleDir()"
+            class="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-xs font-semibold text-body hover:bg-surface-hover"
+            [attr.aria-label]="query().sortDir === 'ASC' ? 'Orden ascendente' : 'Orden descendente'">
+            {{ query().sortDir === 'ASC' ? '↑' : '↓' }}
+          </button>
+        </div>
+      </div>
+      <div>
+        <label class="mb-1 block text-[11px] font-medium text-text-subtle uppercase tracking-wider">Rango de fechas</label>
+        <app-date-range-picker [formControl]="dateRangeControl" placeholder="Seleccionar rango"></app-date-range-picker>
+      </div>
+    </div>
+  </div>
+
+  @if (!meta()) {
+    @if (loading()) {
+    <div class="rounded-2xl border border-border/70 bg-surface/30 p-12 text-center text-body">
+      <div class="mb-2 inline-block h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent"></div>
+      <p class="text-sm">Cargando transferencias...</p>
+    </div>
+    }
+  } @else if (items().length === 0) {
+  <div class="rounded-2xl border border-border/70 bg-surface/30 px-6 py-14 text-center">
+    <p class="font-semibold text-heading">{{ hasActive() ? 'Sin resultados' : 'Aún no hay transferencias' }}</p>
+  </div>
+  } @else {
+  <div class="flex flex-col gap-2 transition-opacity" [class.opacity-60]="loading()">
+    @for (t of items(); track t.id) {
+    <article class="rounded-2xl border border-border/70 bg-surface/50 p-4 transition-all hover:bg-surface/80 hover:shadow-md">
+      <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <div class="min-w-0 flex-1 space-y-1.5">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span class="font-mono text-sm font-bold text-heading">#{{ t.code }}</span>
+            <span class="rounded-full px-2 py-0.5 text-[10px] font-semibold" [class]="statusClass(t.status)">{{ statusLabel(t.status) }}</span>
+            <span class="rounded-full bg-surface-hover px-2 py-0.5 text-[10px] font-semibold text-body">
+              {{ t.box === 'INCOMING' ? 'Recibida' : 'Enviada' }}
+            </span>
+            <span class="text-xs text-text-subtle">{{ t.createdAt | date:'dd/MM/yyyy HH:mm':'-0500' }}</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-subtle">
+            <span><b class="text-heading">{{ t.originBranch.name }}</b> → <b class="text-heading">{{ t.destinationBranch.name }}</b></span>
+            <span>{{ t.createdBy?.name ?? 'Usuario no disponible' }}</span>
+            <span class="rounded-lg border border-teal-500/20 bg-teal-500/10 px-2 py-0.5 font-medium text-teal-800 dark:text-teal-200">
+              {{ t.lineCount }} {{ t.lineCount === 1 ? 'línea' : 'líneas' }} · {{ t.totalQuantity }} uds.
+            </span>
+            @if (t.issueCount > 0) {
+            <span class="font-semibold text-amber-700 dark:text-amber-300">{{ t.issueCount }} con novedad</span>
+            }
+          </div>
+        </div>
+        <div class="flex shrink-0 items-center gap-2">
+          @if (t.canReceive) {
+          <button type="button" (click)="openDetail(t.id, true)"
+            class="inline-flex h-10 cursor-pointer items-center rounded-xl border border-primary/30 bg-primary/10 px-3 text-xs font-semibold text-primary hover:bg-primary/20">
+            Recibir
+          </button>
+          }
+          <button type="button" (click)="openDetail(t.id)" title="Ver detalle" aria-label="Ver detalle de la transferencia"
+            class="flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-heading shadow-sm hover:border-primary hover:text-primary">
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </article>
+    }
+  </div>
+  }
+
+  @if (meta(); as m) {
+  <div class="rounded-2xl border border-border/70 bg-surface/50 px-4 py-3 text-xs text-body flex flex-col sm:flex-row items-center justify-between gap-3">
+    <p class="text-text-subtle">
+      Mostrando del <b class="text-heading">{{ from() }}</b> al <b class="text-heading">{{ to() }}</b> de <b class="text-heading">{{ m.total }}</b> resultados
+    </p>
+    <div class="flex flex-wrap items-center justify-center gap-3.5">
+      <label class="flex items-center gap-2 text-text-subtle">Filas
+        <select class="input-field w-auto py-1 px-2 text-xs" (change)="setLimit($any($event.target).value)" aria-label="Filas por página">
+          @for (l of limits; track l) { <option [value]="l" [selected]="l === m.limit">{{ l }}</option> }
+        </select>
+      </label>
+      <div class="flex items-center gap-1">
+        <button type="button" (click)="goTo(1)" [disabled]="m.page <= 1" aria-label="Primera página"
+          class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-border disabled:opacity-30">«</button>
+        <button type="button" (click)="goTo(m.page - 1)" [disabled]="m.page <= 1"
+          class="h-8 cursor-pointer rounded-lg border border-border px-2.5 disabled:opacity-30">Ant.</button>
+        <span class="px-1.5 font-medium text-text-subtle">Pág. {{ m.page }} / {{ m.totalPages || 1 }}</span>
+        <button type="button" (click)="goTo(m.page + 1)" [disabled]="m.page >= m.totalPages"
+          class="h-8 cursor-pointer rounded-lg border border-border px-2.5 disabled:opacity-30">Sig.</button>
+        <button type="button" (click)="goTo(m.totalPages)" [disabled]="m.page >= m.totalPages" aria-label="Última página"
+          class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-border disabled:opacity-30">»</button>
+      </div>
+    </div>
+  </div>
+  }
+</section>
