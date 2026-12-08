@@ -1,0 +1,129 @@
+<div class="surface-card flex max-h-[92dvh] flex-col overflow-hidden rounded-3xl shadow-2xl ring-1 ring-border/50">
+  <div class="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-linear-to-br from-primary/15 via-surface to-surface px-6 py-4">
+    @if (detail(); as d) {
+    <div class="min-w-0">
+      <div class="flex flex-wrap items-center gap-2">
+        <h2 class="text-xl font-bold tracking-tight text-heading">Transferencia #{{ d.code }}</h2>
+        <span class="rounded-full bg-surface-hover px-2 py-0.5 text-[11px] font-semibold text-body">{{ statusLabel(d.status) }}</span>
+      </div>
+      <p class="text-xs text-body"><b>{{ d.originBranch.name }}</b> → <b>{{ d.destinationBranch.name }}</b> · {{ d.createdAt | date:'dd/MM/yyyy HH:mm':'-0500' }}</p>
+    </div>
+    } @else { <h2 class="text-xl font-bold text-heading">Transferencia</h2> }
+    <button type="button" (click)="close()" aria-label="Cerrar"
+      class="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface/70 text-body hover:bg-surface-hover">✕</button>
+  </div>
+
+  <div class="flex-1 space-y-4 overflow-y-auto px-6 py-4">
+    @if (notice()) {
+    <div class="rounded-xl border border-emerald-300/60 bg-emerald-500/10 px-4 py-2.5 text-sm text-emerald-700 dark:text-emerald-400" role="status">{{ notice() }}</div>
+    }
+    @if (error()) {
+    <div class="rounded-xl border border-red-300/60 bg-red-500/10 px-4 py-2.5 text-sm text-red-600 dark:text-red-400" role="alert">{{ error() }}</div>
+    }
+
+    @if (loading()) {
+    <div class="animate-pulse space-y-3"><div class="h-20 rounded-2xl bg-surface-hover"></div><div class="h-32 rounded-2xl bg-surface-hover"></div></div>
+    } @else if (detail(); as d) {
+
+    <section class="grid grid-cols-1 gap-2 rounded-xl border border-border/70 bg-surface/30 p-3 text-xs sm:grid-cols-2">
+      <p><span class="text-text-subtle">Creada por:</span> <b class="text-heading">{{ d.createdBy?.name ?? 'Usuario no disponible' }}</b></p>
+      @if (d.receivedAt) {
+      <p><span class="text-text-subtle">Recibida:</span> <b class="text-heading">{{ d.receivedAt | date:'dd/MM/yyyy HH:mm':'-0500' }}</b>
+        · {{ d.receivedBy?.name ?? 'Usuario no disponible' }}</p>
+      }
+      @if (d.note) { <p class="sm:col-span-2"><span class="text-text-subtle">Nota de envío:</span> {{ d.note }}</p> }
+      @if (d.receivedNote) { <p class="sm:col-span-2"><span class="text-text-subtle">Nota de recepción:</span> {{ d.receivedNote }}</p> }
+    </section>
+
+    @for (l of d.lines; track l.id) {
+    <article class="space-y-2 rounded-xl border border-border/70 bg-surface/30 p-3">
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span class="flex h-6 w-6 items-center justify-center rounded-full bg-primary-soft text-[11px] font-bold text-primary">{{ l.lineNo }}</span>
+        <span class="font-mono text-sm font-semibold text-heading">{{ l.productSku }}</span>
+        <span class="font-mono text-xs text-text-subtle">Lote #{{ l.lotCode }}</span>
+        <span class="text-xs text-text-subtle">Cantidad <b class="tabular-nums text-heading">{{ l.quantity }}</b></span>
+        @if (l.receptionStatus) {
+        <span class="rounded-full px-2 py-0.5 text-[10px] font-semibold"
+          [class]="l.receptionStatus === 'OK' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'">
+          {{ receptionLabel(l.receptionStatus) }}
+        </span>
+        }
+      </div>
+      @if (l.receptionNote) { <p class="text-xs text-amber-700 dark:text-amber-300">{{ l.receptionNote }}</p> }
+
+      @if (l.units.length) {
+      <ul class="space-y-0.5 text-xs">
+        @for (u of l.units; track u.unitId) { <li class="font-mono text-heading">{{ u.serials.join(' · ') || '—' }}</li> }
+      </ul>
+      }
+
+      @if (l.attachments.length) {
+      <div class="flex flex-wrap gap-2">
+        @for (a of l.attachments; track a.id) {
+        @if (isUrl(a.url)) {
+        <button type="button" (click)="openPhoto(l.attachments, a)" class="group relative h-14 w-14 cursor-zoom-in overflow-hidden rounded-lg border border-border"
+          [attr.title]="stageLabel(a.stage) + ': ' + a.originalName">
+          <img [src]="a.url" [alt]="a.originalName" loading="lazy" class="h-full w-full object-cover" />
+          <span class="absolute inset-x-0 bottom-0 bg-black/60 text-[9px] font-semibold text-white">{{ stageLabel(a.stage) }}</span>
+        </button>
+        } @else {
+        <span class="flex h-14 w-14 items-center justify-center rounded-lg border border-border text-[10px] text-text-subtle">Sin vista</span>
+        }
+        }
+      </div>
+      }
+
+      @if (receiving()) {
+      @let r = recv()[l.id];
+      <div class="space-y-2 rounded-lg bg-primary-soft/30 p-2.5 ring-1 ring-primary/30">
+        <div class="flex gap-4 text-sm text-body">
+          <label class="flex cursor-pointer items-center gap-1.5">
+            <input type="radio" [name]="'r-' + l.id" class="accent-primary" [checked]="r.status === 'OK'" (change)="setRecvStatus(l.id, 'OK')" /> Conforme
+          </label>
+          <label class="flex cursor-pointer items-center gap-1.5">
+            <input type="radio" [name]="'r-' + l.id" class="accent-primary" [checked]="r.status === 'WITH_ISSUE'" (change)="setRecvStatus(l.id, 'WITH_ISSUE')" /> Con novedad
+          </label>
+        </div>
+        @if (r.status === 'WITH_ISSUE') {
+        <textarea rows="2" maxlength="500" class="input-field text-sm" placeholder="Describe la novedad (obligatorio)"
+          [value]="r.note" (input)="setRecvNote(l.id, $any($event.target).value)"></textarea>
+        }
+        <details class="text-xs text-body">
+          <summary class="cursor-pointer select-none font-semibold text-text-subtle hover:text-heading">Fotos de recepción ({{ r.images.length }})</summary>
+          <div class="mt-2">
+            <app-image-upload [files]="r.images" (filesChange)="setRecvImages(l.id, $event)" [max]="5" [maxSizeMb]="5"
+              label="Arrastra las fotos de esta línea aquí" />
+          </div>
+        </details>
+      </div>
+      }
+    </article>
+    }
+
+    @if (receiving()) {
+    <div class="rounded-xl border border-border/70 bg-surface/30 p-3">
+      <label for="rv-note" class="mb-1 block text-[11px] font-medium uppercase tracking-wider text-text-subtle">Nota de recepción (opcional)</label>
+      <textarea id="rv-note" rows="2" maxlength="500" class="input-field text-sm"
+        [value]="recvNote()" (input)="recvNote.set($any($event.target).value)"></textarea>
+    </div>
+    }
+    }
+  </div>
+
+  <div class="flex shrink-0 items-center justify-end gap-2 border-t border-border bg-surface px-6 py-3">
+    @if (receiving()) {
+    <button type="button" (click)="cancelReceive()" [disabled]="saving()"
+      class="cursor-pointer rounded-xl border border-border px-5 py-2 text-sm font-semibold text-body hover:bg-surface-hover">Cancelar</button>
+    <button type="button" (click)="confirmReceive()" [disabled]="saving()"
+      class="btn-primary rounded-xl px-5 py-2 text-sm font-semibold disabled:opacity-60">
+      {{ saving() ? 'Guardando...' : 'Confirmar recepción' }}
+    </button>
+    } @else {
+    @if (canReceive()) {
+    <button type="button" (click)="startReceive()" class="btn-primary rounded-xl px-5 py-2 text-sm font-semibold">Recibir</button>
+    }
+    <button type="button" (click)="close()"
+      class="cursor-pointer rounded-xl border border-border px-5 py-2 text-sm font-semibold text-body hover:bg-surface-hover">Cerrar</button>
+    }
+  </div>
+</div>
