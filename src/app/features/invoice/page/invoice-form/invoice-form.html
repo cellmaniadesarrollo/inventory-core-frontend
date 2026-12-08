@@ -101,17 +101,44 @@
       }
 
       @if (candidates().length > 0) {
-        <ul class="divide-y divide-border rounded-xl border border-border">
+        <p class="text-xs text-text-subtle">{{ candidates().length }} resultado(s)</p>
+        <ul class="max-h-96 divide-y divide-border overflow-y-auto overscroll-contain rounded-xl border border-border">
           @for (c of candidates(); track c.key) {
             <li>
-              <button type="button" (click)="addOption(c)" class="flex w-full justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-surface-hover">
-                <span class="text-text">
-                  {{ c.product.sku }} · {{ c.product.name }}
-                  <span class="text-text-subtle">
-                    (lote {{ c.lot.code }}@if (c.unit) { · {{ c.unit.serial }} } @else { · {{ c.lot.available }} disp. })
+              <button type="button" (click)="addOption(c)"
+                class="flex w-full items-start justify-between gap-3 px-3 py-3 text-left hover:bg-surface-hover">
+                <span class="min-w-0 space-y-1">
+                  <span class="block text-sm font-semibold text-text">{{ c.product.name }}</span>
+
+                  @if (modelsLabel(c.product); as models) {
+                    <span class="block text-xs text-body">{{ models }}</span>
+                  }
+
+                  <span class="flex flex-wrap gap-1">
+                    @if (c.product.colorName) {
+                      <span class="rounded-full border border-border px-2 py-0.5 text-xs text-text">{{ c.product.colorName }}</span>
+                    }
+                    @if (c.product.typeName) {
+                      <span class="rounded-full border border-border px-2 py-0.5 text-xs text-body">{{ c.product.typeName }}</span>
+                    }
+                    @if (c.product.qualityName) {
+                      <span class="rounded-full border border-border px-2 py-0.5 text-xs text-body">{{ c.product.qualityName }}</span>
+                    }
+                  </span>
+
+                  <span class="block text-xs text-text-subtle">
+                    {{ c.product.sku }} · Lote {{ c.lot.code }}
+                    @if (c.unit) { · Serial {{ c.unit.serial }} }
+                    @if (c.lot.warrantyDays > 0) { · Garantía {{ c.lot.warrantyDays }} días }
                   </span>
                 </span>
-                <span class="text-body">{{ c.lot.salePrice }}</span>
+
+                <span class="shrink-0 text-right">
+                  <span class="block text-base font-semibold text-text">${{ c.lot.salePrice }}</span>
+                  <span class="block text-xs text-text-subtle">
+                    {{ c.unit ? '1 unidad' : c.lot.available + ' disp.' }}
+                  </span>
+                </span>
               </button>
             </li>
           }

@@ -4,7 +4,18 @@ export interface ScannedLabel {
   sku: string;
   /** Lote (campo BT) */
   batch: string;
+  /** Texto original tal como llegó */
   raw: string;
+}
+
+/** Corrige lo que escribe el lector con el teclado en español: Ñ → ':' y ' → '-'. */
+function fixKeyboard(text: string): string {
+  return text.replace(/[Ññ]/g, ':').replace(/['’´]/g, '-');
+}
+
+/** true si el texto parece una etiqueta QR (empieza con "S:"), aunque esté incompleta. */
+export function looksLikeLabel(text: string): boolean {
+  return /^\s*S\s*:/i.test(fixKeyboard(text));
 }
 
 /**
@@ -12,14 +23,18 @@ export interface ScannedLabel {
  * Solo toma S y BT; el resto se ignora. Devuelve null si falta alguno.
  */
 export function parseLabelQr(raw: string): ScannedLabel | null {
+  // Si no es una etiqueta, no se toca (una búsqueda como "Baño" queda igual).
+  if (!looksLikeLabel(raw)) return null;
+
   const fields = new Map<string, string>();
-  for (const part of raw.split(',')) {
+  for (const part of fixKeyboard(raw).split(',')) {
     const i = part.indexOf(':');
     if (i <= 0) continue;
     fields.set(part.slice(0, i).trim().toUpperCase(), part.slice(i + 1).trim());
   }
+
   const sku = fields.get('S');
   const batch = fields.get('BT');
   if (!sku || !batch) return null;
-  return { sku, batch, raw };
+  return { sku: sku.toUpperCase(), batch, raw };
 }
