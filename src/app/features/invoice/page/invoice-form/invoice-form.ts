@@ -20,7 +20,7 @@ import {
 } from 'rxjs';
 import { AuthService } from '../../../../core/services/auth.service';
 import { ScanSearch } from '../../../../shared/components/scan-search/scan-search';
-import { ScannedLabel } from '../../../../shared/utils/qr-label';
+import { ScannedLabel, looksLikeLabel, parseLabelQr } from '../../../../shared/utils/qr-label';
 // (ASUMIDO) ruta y nombre de clase del diálogo; ajusta si difieren
 import { ClientBillingDialog } from '../../../clients/components/client-billing-dialog/client-billing-dialog';
 import { ClientsService } from '../../../clients/services/clients.service';
@@ -502,10 +502,14 @@ export class InvoiceForm {
   }
 
   // ---------- Productos: QR y búsqueda escrita ----------
+  /** Espera a que el lector termine de escribir la etiqueta. */
+  private labelTimer?: ReturnType<typeof setTimeout>;
 
   onScan(label: ScannedLabel) {
-    // (PENDIENTE) confirmar el formato del QR en labels/. Hoy se asume label.batch = número de lote.
-    const lot = Number.parseInt(String(label.batch ?? ''), 10);
+    clearTimeout(this.labelTimer); // evita agregar el producto dos veces
+    this.productSearch$.next({ term: '', enter: false });
+
+    const lot = Number.parseInt(label.batch, 10);
     this.lookup({
       q: label.sku,
       source: 'SCANNER',
@@ -513,18 +517,36 @@ export class InvoiceForm {
     });
   }
 
-  /** Enter en el buscador: busca de inmediato; con un único resultado lo agrega. */
   onSearch(term: string) {
+    const label = parseLabelQr(term);
+    if (label) {
+      this.onScan(label);
+      return;
+    }
     this.productSearch$.next({ term, enter: true });
   }
 
-  /**
-   * Cada tecla del buscador de producto. El evento `input` del campo interno
-   * sube hasta <app-scan-search>, así que no hace falta tocar ese componente.
-   */
   onTyping(e: Event) {
-    const t = e.target;
-    if (t instanceof HTMLInputElement) this.productSearch$.next({ term: t.value, enter: false });
+    const input = e.target;
+    if (!(input instanceof HTMLInputElement)) return;
+    clearTimeout(this.labelTimer);
+
+    if (!looksLikeLabel(input.value)) {
+      this.productSearch$.next({ term: input.value, enter: false });
+      return;
+    }
+
+    // Es una etiqueta: no se busca el texto completo.
+    this.productSearch$.next({ term: '', enter: false });
+    const label = parseLabelQr(input.value);
+    if (!label) return; // todavía no llega S y BT
+
+    this.labelTimer = setTimeout(() => {
+      // Limpia el buscador para el siguiente escaneo.
+      input.value = '';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      this.onScan(label);
+    }, 400);
   }
 
   private lookup(query: SaleSearchQuery) {
@@ -553,6 +575,8 @@ export class InvoiceForm {
 
   /** SERIAL → una opción por unidad; QUANTITY → una por lote (ya vienen del más antiguo al más nuevo). */
   private toOptions(res: SaleSearchResponse): SaleOption[] {
+    console.log('BUSQUEDA PRODUCTO:\n' + JSON.stringify(res, null, 2));
+
     const options: SaleOption[] = [];
     for (const item of res) {
       for (const lot of item.lots) {
@@ -832,5 +856,11 @@ export class InvoiceForm {
         if (!ctrl.value) ctrl.setValue(d.id);
       }
     });
+  }
+
+  /** "Apple iPad Air, Apple iPad Pro"; si no hay modelos, muestra las marcas. */
+  modelsLabel(p: SaleOption['product']): string {
+    const models = (p.models ?? []).map((m) => `${m.brand} ${m.name}`);
+    return (models.length ? models : (p.brands ?? [])).join(', ');
   }
 }

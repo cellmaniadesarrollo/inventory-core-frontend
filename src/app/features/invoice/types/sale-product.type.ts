@@ -95,7 +95,7 @@ export interface CreateSaleReceiptRequest {
     description: string;
     quantity: number;
     unitPrice: number;
-    discount?: number;
+    discountId?: string;
   }[];
   paymentMethod: string;
   total: number;
