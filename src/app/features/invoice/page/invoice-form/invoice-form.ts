@@ -575,7 +575,8 @@ export class InvoiceForm {
 
   /** SERIAL → una opción por unidad; QUANTITY → una por lote (ya vienen del más antiguo al más nuevo). */
   private toOptions(res: SaleSearchResponse): SaleOption[] {
-    console.log('BUSQUEDA PRODUCTO:\n' + JSON.stringify(res, null, 2));
+    // LOG PARA VER LOS PRODUCTOS QUE LLEGAN DEL BACKEND
+    // console.log('BUSQUEDA PRODUCTO:\n' + JSON.stringify(res, null, 2));
 
     const options: SaleOption[] = [];
     for (const item of res) {
