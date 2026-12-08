@@ -18,4 +18,5 @@ export class InvoicesService {
   createCreditNote(body: CreateCreditNoteRequest) { return this.http.post<InvoiceCreated>(`${this.base}/credit-notes`, body); }
   retry(id: string) { return this.http.post<{ id: string; statusCode: string }>(`${this.base}/${id}/retry`, {}); }
   print(id: string) { return this.http.post<{ queued: boolean }>(`${this.base}/${id}/print`, {}); }
+  pdf(id: string) { return this.http.get(`${this.base}/${id}/pdf`, { responseType: 'blob' }); }
 }
