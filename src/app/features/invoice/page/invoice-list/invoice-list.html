@@ -112,16 +112,29 @@
 
             <p class="text-right text-sm font-semibold tabular-nums text-text">{{ d.total }}</p>
 
-            <div class="col-span-2 flex justify-end lg:col-span-1">
+            <div class="col-span-2 flex items-center justify-end gap-1 lg:col-span-1">
               @if (canPrint(d)) {
                 <button type="button" class="rounded-lg p-1.5 text-primary hover:bg-surface-hover disabled:animate-pulse disabled:opacity-50"
                         title="Imprimir" [attr.aria-label]="'Imprimir ' + d.number"
                         [disabled]="printing() === d.id" (click)="print(d)">
                   <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M7 8V3h10v5" />
                     <path d="M7 17H4v-9h16v9h-3" />
                     <path d="M7 14h10v7H7z" />
+                  </svg>
+                </button>
+              }
+
+              @if (canPdf(d)) {
+                <button type="button" class="rounded-lg p-1.5 text-primary hover:bg-surface-hover"
+                        title="Ver PDF" [attr.aria-label]="'Ver PDF de ' + d.number"
+                        (click)="pdfDoc.set(d)">
+                  <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M14 3H6v18h12V7z" />
+                    <path d="M14 3v4h4" />
+                    <path d="M9 13h6M9 17h6" />
                   </svg>
                 </button>
               }
@@ -191,5 +204,8 @@
         </div>
       </div>
     </div>
+  }
+  @if (pdfDoc(); as p) {
+    <app-pdf-preview-dialog [documentId]="p.id" [number]="p.number" (closed)="pdfDoc.set(null)" />
   }
 </section>

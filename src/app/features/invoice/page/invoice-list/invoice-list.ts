@@ -8,6 +8,7 @@ import { InvoiceDetailLine, InvoiceStatus } from '../../types/invoice.type';
 import { RealtimeService } from '../../../../core/services/realtime.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import { MANAGEMENT_GROUPS } from '../../../../core/constants/groups';
+import { PdfPreviewDialog } from '../../components/pdf-preview-dialog/pdf-preview-dialog';
 
 type DocKind = 'FACTURA' | 'RECIBO' | 'NOTA_CREDITO' | 'NOTA_DEBITO' | 'RETORNO';
 
@@ -130,7 +131,7 @@ const toReceiptItem = (d: any): DocItem => ({
 
 @Component({
   selector: 'app-invoice-list',
-  imports: [RouterLink],
+  imports: [RouterLink, PdfPreviewDialog],
   templateUrl: './invoice-list.html',
   styleUrl: './invoice-list.css',
   host: { '(document:keydown.escape)': 'closeDetail()' },
@@ -158,6 +159,7 @@ export class InvoiceList {
   readonly filter = signal<DocKind | 'ALL'>('ALL');
   private readonly reloadTick = signal(0);
   private wasConnected = false;
+  readonly pdfDoc = signal<DocItem | null>(null);
 
   readonly items = computed(() => {
     const f = this.filter();
@@ -350,5 +352,9 @@ export class InvoiceList {
 
   relatedNumber(d: DocItem): string | null {
     return this.all().find((x) => x.id === d.relatedReceiptId)?.number ?? null;
+  }
+
+  canPdf(d: DocItem) {
+    return d.kind === 'FACTURA' && d.statusCode === 'AUT';
   }
 }
