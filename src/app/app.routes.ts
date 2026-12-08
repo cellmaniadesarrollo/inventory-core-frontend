@@ -72,6 +72,13 @@ export const routes: Routes = [
                 path: 'shopify',
                 loadChildren: () => import('./features/shopify/shopify.routes').then(m => m.SHOPIFY_ROUTES),
             },
+            {
+                path: 'transferencias',
+                // canActivate: [roleGuard],
+                // data: { roles: ACCESS.transfers }, // agregar `transfers` en core/constants/groups.ts (no vi ese archivo)
+                loadChildren: () =>
+                    import('./features/stock-transfers/stock-transfers.routes').then(m => m.STOCK_TRANSFERS_ROUTES),
+            },
         ],
     },
     { path: '**', redirectTo: 'login' },
