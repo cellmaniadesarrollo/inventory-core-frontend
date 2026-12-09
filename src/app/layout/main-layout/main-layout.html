@@ -170,12 +170,53 @@
         <h1 class="font-semibold text-heading">Panel de control</h1>
       </div>
 
-      <div class="flex items-center gap-3">
-        <span class="hidden text-sm text-body sm:inline">
-          {{ auth.user()?.username }} · {{ auth.user()?.branchName }}
-        </span>
-        <app-theme-toggle />
-      </div>
+<div class="flex items-center gap-3">
+  <!-- Switch Inventario / Órdenes -->
+  <div
+    class="relative flex items-center rounded-full border border-border bg-bg p-1"
+    role="group"
+    aria-label="Cambiar de aplicación"
+  >
+    <!-- Perilla -->
+    <div
+      class="absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-full bg-primary shadow-sm transition-transform duration-300 ease-in-out"
+      [class.translate-x-full]="switching()"
+    ></div>
+
+    <!-- Inventario (activo) -->
+    <span
+      class="relative z-10 flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold transition-colors duration-300"
+      [class.text-white]="!switching()"
+      [class.text-body]="switching()"
+    >
+      <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+        <path stroke-linecap="round" stroke-linejoin="round" [attr.d]="icons.products" />
+      </svg>
+      <span class="hidden sm:inline">Inventario</span>
+    </span>
+
+    <!-- Órdenes (destino) -->
+    <button
+      type="button"
+      (click)="goToOrdenes()"
+      class="relative z-10 flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold transition-colors duration-300"
+      [class.text-white]="switching()"
+      [class.text-body]="!switching()"
+      [class.hover:text-heading]="!switching()"
+      aria-label="Ir a Órdenes"
+    >
+      <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+        <path stroke-linecap="round" stroke-linejoin="round" [attr.d]="icons.invoices" />
+      </svg>
+      <span class="hidden sm:inline">Órdenes</span>
+    </button>
+  </div>
+
+  <span class="hidden text-sm text-body sm:inline">
+    {{ auth.user()?.username }} · {{ auth.user()?.branchName }}
+  </span>
+  <app-theme-toggle />
+</div>
     </header>
 
     <main class="flex-1 overflow-y-auto p-4 sm:p-6">

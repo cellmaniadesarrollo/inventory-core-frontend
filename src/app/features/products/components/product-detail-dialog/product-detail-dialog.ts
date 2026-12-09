@@ -2,7 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { ProductsService } from '../../services/products.service';
 import { Dialog, DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { AuditEntry, BillingMode, CompatModel, NewDataResponse, PageMeta, ProductDetail, UpdateProductRequest } from '../../types/product.types';
+import { AuditEntry, BillingMode, BranchStock, CompatModel, NewDataResponse, PageMeta, ProductDetail, UpdateProductRequest } from '../../types/product.types';
 import { ModelPicker } from '../model-picker/model-picker';
 import { ImageLightboxDialog, LightboxData } from '../../../../shared/components/image-lightbox-dialog/image-lightbox-dialog';
 import { CameraDialog } from '../../../../shared/components/camera-dialog/camera-dialog';
@@ -175,7 +175,10 @@ export class ProductDetailDialog {
     const m = this.historyMeta();
     return !!m && m.page < m.totalPages;
   });
-
+  // "Matriz: 5 · Norte: 2" (disponible por sucursal)
+  branchSummary(list: BranchStock[]): string {
+    return list.map(b => `${b.name}: ${b.available}`).join(' · ');
+  }
   // Imagen de portada para la cabecera
   readonly cover = computed(() => {
     const imgs = this.detail()?.images ?? [];
