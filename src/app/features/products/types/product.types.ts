@@ -7,6 +7,7 @@ export type BillingMode = 'yes' | 'no' | 'optional';
 export interface CatalogItem {
     id: string; // UUID (o valor de enum en kinds, areas y trackingModes)
     name: string;
+    isSystem?: boolean; // true = sembrado por el sistema, no se puede eliminar
 }
 
 // `kind` aún no lo envía el backend en new-data (ver reglas de equipo completo)

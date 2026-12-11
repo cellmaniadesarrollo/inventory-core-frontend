@@ -227,7 +227,7 @@ export class ProductList {
     const ref = this.dialog.open<CreateProductResponse>(ProductFormDialog, {
       width: '48rem',
       maxWidth: '95vw',
-      autoFocus: 'first-tabbable',
+      autoFocus: 'dialog',
     });
 
     ref.closed.subscribe(product => {

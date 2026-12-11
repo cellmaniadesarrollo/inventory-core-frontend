@@ -1,0 +1,60 @@
+ <div class="surface-card w-[min(92vw,26rem)] shadow-2xl">
+      <div class="border-b border-border px-6 py-4">
+        <h2 class="text-lg font-bold text-heading">{{ title }}</h2>
+      </div>
+
+      <form [formGroup]="form" (ngSubmit)="submit()">
+        <div class="space-y-4 px-6 py-5">
+          @if (error()) {
+            <div class="rounded-xl border border-red-300/60 bg-red-500/10 px-4 py-3 text-sm text-red-600 dark:text-red-400" role="alert">
+              {{ error() }}
+            </div>
+          }
+
+          @for (f of fields; track f.key) {
+            <div>
+              <label [for]="'cat-' + f.key" class="mb-1.5 block text-sm font-medium text-heading">
+                {{ f.label }}@if (f.required) { * }
+              </label>
+
+              @switch (f.type) {
+                @case ('select') {
+                  <select [id]="'cat-' + f.key" [formControlName]="f.key" class="input-field">
+                    <option value="">Selecciona...</option>
+                    @for (o of optionsFor(f.key); track o) {
+                      <option [value]="o">{{ o }}</option>
+                    }
+                  </select>
+                }
+                @case ('color') {
+                  <div class="flex items-center gap-3">
+                    <input [id]="'cat-' + f.key" type="color" [formControlName]="f.key"
+                      class="h-10 w-14 cursor-pointer rounded-lg border border-border bg-transparent" />
+                    <button type="button" class="text-xs text-text-subtle hover:text-heading"
+                      (click)="form.controls[f.key].setValue('')">Sin color</button>
+                  </div>
+                }
+                @default {
+                  <input [id]="'cat-' + f.key" type="text" [formControlName]="f.key" class="input-field"
+                    [class.uppercase]="f.upper" autocomplete="off" />
+                }
+              }
+
+              @if (form.controls[f.key].touched && form.controls[f.key].invalid) {
+                <p class="mt-1 text-xs text-red-500">Revisa este campo</p>
+              }
+            </div>
+          }
+        </div>
+
+        <div class="flex justify-end gap-3 border-t border-border px-6 py-4">
+          <button type="button" (click)="close()"
+            class="cursor-pointer rounded-xl border border-border px-5 py-2.5 text-sm font-semibold text-body hover:bg-surface-hover hover:text-heading">
+            Cancelar
+          </button>
+          <button type="submit" class="btn-primary" [disabled]="saving()">
+            {{ saving() ? 'Guardando...' : 'Crear' }}
+          </button>
+        </div>
+      </form>
+    </div>
