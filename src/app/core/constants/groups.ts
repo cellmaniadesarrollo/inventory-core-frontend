@@ -5,19 +5,25 @@ export const GROUPS = {
   BOSS: 'BOSS',
   CONTADOR: 'CONTADOR',
   VENDEDOR: 'VENDEDOR',
+  CATALOG_MANAGER: 'CATALOG_MANAGER',
+  IFE: 'IFE',
 } as const;
 
-// Se mantiene igual: lo siguen usando admin.guard y otros
 export const ADMIN_GROUPS: readonly string[] = [GROUPS.COMPANY_ADMIN, GROUPS.ADMINS];
 
-// Todo menos firmas
+// Exclusivo para crear/eliminar catálogos
+export const CATALOG_GROUPS: readonly string[] = [
+  ...ADMIN_GROUPS,
+  GROUPS.CATALOG_MANAGER,
+];
+
 export const MANAGEMENT_GROUPS: readonly string[] = [
   ...ADMIN_GROUPS,
   GROUPS.BOSS,
   GROUPS.CONTADOR,
+  GROUPS.IFE,
 ];
 
-// Todos los que pueden entrar al sistema
 export const ALL_ACCESS_GROUPS: readonly string[] = [
   ...MANAGEMENT_GROUPS,
   GROUPS.VENDEDOR,
@@ -32,4 +38,5 @@ export const ACCESS = {
   receipts: MANAGEMENT_GROUPS,
   movements: MANAGEMENT_GROUPS,
   signature: ADMIN_GROUPS,
+  catalogs: CATALOG_GROUPS,
 } as const;
