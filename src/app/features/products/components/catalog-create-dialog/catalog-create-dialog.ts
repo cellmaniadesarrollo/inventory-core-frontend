@@ -35,11 +35,17 @@ const FIELDS: Record<CatalogKey, Field[]> = {
     { key: 'name', label: 'Nombre', type: 'text', required: true, max: 100 },
     { key: 'area', label: 'Área', type: 'select', required: true },
   ],
+  specs: [
+    { key: 'code', label: 'Código (ej. RAM)', type: 'text', required: true, upper: true, max: 30, pattern: /^[A-Z0-9_]{2,30}$/ },
+    { key: 'name', label: 'Nombre (ej. Memoria RAM)', type: 'text', required: true, max: 100 },
+    { key: 'unit', label: 'Unidad (ej. GB, opcional)', type: 'text', required: false, max: 20 },
+  ],
 };
 
 const TITLES: Record<CatalogKey, string> = {
   types: 'Nuevo tipo', colors: 'Nuevo color', qualities: 'Nueva calidad',
   names: 'Nuevo nombre', usages: 'Nuevo uso',
+  specs: 'Nueva especificación',
 };
 
 export interface CatalogCreateData {

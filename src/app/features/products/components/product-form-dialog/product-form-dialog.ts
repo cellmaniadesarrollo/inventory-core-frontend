@@ -19,6 +19,7 @@ import { PRODUCT_HELP } from '../product-help';
 import { FieldLabel } from '../field-label/field-label';
 import { CatalogField } from '../catalog-field/catalog-field';
 import { SearchSelect } from '../../../../shared/components/search-select/search-select';
+import { SelectedSpec, SpecPicker } from '../spec-picker/spec-picker';
 
 interface BrandColor {
   chip: string;
@@ -45,7 +46,7 @@ export interface SelectedModel extends ProductModel {
 @Component({
   imports: [
     ReactiveFormsModule, CdkOverlayOrigin, CdkConnectedOverlay, CdkScrollable,
-    ImageUpload, FieldLabel, CatalogField, SearchSelect,
+    ImageUpload, FieldLabel, CatalogField, SearchSelect, SpecPicker
   ],
   selector: 'app-product-form-dialog',
   styleUrl: './product-form-dialog.css',
@@ -62,6 +63,7 @@ export class ProductFormDialog {
   readonly saving = signal(false);
   readonly error = signal<string | null>(null);
   readonly help = PRODUCT_HELP;
+  readonly specs = signal<SelectedSpec[]>([]);
 
   // ===== Formulario =====
   readonly form = this.fb.nonNullable.group({
@@ -374,6 +376,9 @@ export class ProductFormDialog {
       billableInRepairOrders: v.billableInRepairOrders,
       usageIds: this.selectedUsageIds(),
       modelIds: this.selected().map(m => m.id),
+      specs: this.specs().length
+        ? this.specs().map(s => ({ specDefinitionId: s.specDefinitionId, value: s.value }))
+        : undefined,
     };
 
     this.saving.set(true);

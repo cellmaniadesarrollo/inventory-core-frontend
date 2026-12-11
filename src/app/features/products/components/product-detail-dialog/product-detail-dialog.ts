@@ -7,12 +7,13 @@ import { ModelPicker } from '../model-picker/model-picker';
 import { ImageLightboxDialog, LightboxData } from '../../../../shared/components/image-lightbox-dialog/image-lightbox-dialog';
 import { CameraDialog } from '../../../../shared/components/camera-dialog/camera-dialog';
 import { PRODUCT_HELP } from '../product-help';
+import { SpecPicker, SelectedSpec } from '../spec-picker/spec-picker';
 
 // 1. Tipos base
 type EditKey =
   | 'name' | 'color' | 'quality' | 'upc' | 'description' | 'minStock' | 'warrantyDays'
   | 'basePrice' | 'installationPrice' | 'hasTax' | 'billingMode' | 'billableInRepairOrders'
-  | 'usages' | 'models';
+  | 'usages' | 'models' | 'specs';
 
 type FieldKind = 'select' | 'text' | 'textarea' | 'number' | 'bool' | 'billing' | 'usages' | 'models';
 
@@ -88,7 +89,7 @@ const FIELD_LABELS: Record<string, string> = {
   description: 'Descripción', basePrice: 'Precio base', installationPrice: 'Precio de instalación',
   minStock: 'Stock mínimo', warrantyDays: 'Garantía (días)', billingMode: 'Facturación',
   hasTax: 'Impuesto', billableInRepairOrders: 'Facturable en reparaciones', modelIds: 'Modelos',
-  usageIds: 'Usos', status: 'Activo', code: 'Código', sku: 'SKU',
+  usageIds: 'Usos', specs: 'Especificaciones', status: 'Activo', code: 'Código', sku: 'SKU',
 };
 
 type TabId = 'data' | 'stock' | 'history';
@@ -116,7 +117,7 @@ const UNIT_STATUS_LABELS: Record<string, string> = {
 const MOVEMENT_LABELS: Record<string, string> = { RECEIPT_IN: 'Entrada por recepción' };
 
 @Component({
-  imports: [DatePipe, ModelPicker],
+  imports: [DatePipe, ModelPicker, SpecPicker],
   selector: 'app-product-detail-dialog',
   styleUrl: './product-detail-dialog.css',
   templateUrl: './product-detail-dialog.html',
@@ -241,6 +242,7 @@ export class ProductDetailDialog {
       case 'billableInRepairOrders': return d.billableInRepairOrders ? 'Sí' : 'No';
       case 'usages': return d.usages.map(u => u.name).join(', ') || dash;
       case 'models': return d.models.map(m => `${m.brandName} · ${m.name}`).join(', ') || dash;
+      case 'specs': return d.specs.map(s => s.value ? `${s.name}: ${s.value}` : s.name).join(', ') || dash;
     }
   }
 
@@ -272,6 +274,9 @@ export class ProductDetailDialog {
       billableInRepairOrders: d.billableInRepairOrders,
       usages: d.usages.map(u => u.id),
       models: d.models.map(m => ({ ...m })),
+      specs: d.specs.map(s => ({
+        specDefinitionId: s.id, name: s.name, unit: s.unit, value: s.value,
+      } as SelectedSpec)),
     };
     this.editing.set(key);
     this.draft.set(initial[key]);
@@ -340,6 +345,10 @@ export class ProductDetailDialog {
       case 'billableInRepairOrders': return { billableInRepairOrders: !!v };
       case 'usages': return { usageIds: v };
       case 'models': return { modelIds: v.map((m: CompatModel) => m.id) };
+      case 'specs':
+        return {
+          specs: (v as SelectedSpec[]).map(s => ({ specDefinitionId: s.specDefinitionId, value: s.value })),
+        };
     }
   }
 
@@ -399,6 +408,16 @@ export class ProductDetailDialog {
         ...(this.detail()?.usages ?? []).map(u => [u.id, u.name] as [string, string]),
       ]);
       return v.map(id => names.get(String(id)) ?? 'uso eliminado').join(', ') || '—';
+    }
+    if (key === 'specs' && typeof v === 'object' && !Array.isArray(v)) {
+      const names = new Map<string, string>([
+        ...(this.options()?.specs ?? []).map(s => [s.id, s.name] as [string, string]),
+        ...(this.detail()?.specs ?? []).map(s => [s.id, s.name] as [string, string]),
+      ]);
+      const parts = Object.entries(v as Record<string, string | null>).map(
+        ([id, val]) => `${names.get(id) ?? 'especificación eliminada'}${val ? ': ' + val : ''}`,
+      );
+      return parts.join(', ') || '—';
     }
     if (Array.isArray(v)) return v.join(', ') || '—';
     return String(v);
