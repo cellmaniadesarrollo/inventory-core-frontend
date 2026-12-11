@@ -13,9 +13,12 @@ import {
   ProductModel,
   TrackingMode,
 } from '../../types/product.types';
+
 import { ImageUpload } from '../../../../shared/components/image-upload/image-upload';
 import { PRODUCT_HELP } from '../product-help';
 import { FieldLabel } from '../field-label/field-label';
+import { CatalogField } from '../catalog-field/catalog-field';
+import { SearchSelect } from '../../../../shared/components/search-select/search-select';
 
 interface BrandColor {
   chip: string;
@@ -40,7 +43,10 @@ export interface SelectedModel extends ProductModel {
 }
 
 @Component({
-  imports: [ReactiveFormsModule, CdkOverlayOrigin, CdkConnectedOverlay, CdkScrollable, ImageUpload, FieldLabel],
+  imports: [
+    ReactiveFormsModule, CdkOverlayOrigin, CdkConnectedOverlay, CdkScrollable,
+    ImageUpload, FieldLabel, CatalogField, SearchSelect,
+  ],
   selector: 'app-product-form-dialog',
   styleUrl: './product-form-dialog.css',
   templateUrl: './product-form-dialog.html',
@@ -56,6 +62,7 @@ export class ProductFormDialog {
   readonly saving = signal(false);
   readonly error = signal<string | null>(null);
   readonly help = PRODUCT_HELP;
+
   // ===== Formulario =====
   readonly form = this.fb.nonNullable.group({
     productNameId: ['', Validators.required],
@@ -83,6 +90,7 @@ export class ProductFormDialog {
   );
 
   // ===== Modelos (combobox) =====
+  readonly brandControl = new FormControl<string | number | null>(null);
   readonly brandId = signal<number | null>(null);
   readonly brandName = computed(
     () => this.data()?.brands.find(b => b.id === this.brandId())?.name ?? '',
@@ -129,6 +137,11 @@ export class ProductFormDialog {
       },
     });
 
+    // Cambio de marca desde brandControl
+    this.brandControl.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(v => this.onBrandChange(v));
+
     // Búsqueda de modelos con debounce
     this.search.valueChanges
       .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed())
@@ -174,8 +187,8 @@ export class ProductFormDialog {
     return color;
   }
 
-  onBrandChange(value: string) {
-    const id = value ? Number(value) : null;
+  onBrandChange(value: string | number | null) {
+    const id = value === null || value === '' ? null : Number(value);
     this.brandId.set(id);
     this.search.setValue('', { emitEvent: false });
     this.closePanel();
@@ -185,7 +198,7 @@ export class ProductFormDialog {
       return;
     }
     this.brandColor.set(this.colorFor(id));
-    this.loadModels(); // precarga; el panel se abre solo al hacer focus en el campo
+    this.loadModels();
   }
 
   private loadModels() {
@@ -401,4 +414,7 @@ export class ProductFormDialog {
       list.includes(id) ? list.filter(x => x !== id) : [...list, id],
     );
   }
+
+  readonly kinds = computed(() => this.data()?.kinds.map(k => String(k.id)) ?? []);
+  readonly areas = computed(() => [...new Set(this.data()?.usages.map(u => u.area) ?? [])]);
 }

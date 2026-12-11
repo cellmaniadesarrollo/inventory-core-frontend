@@ -36,26 +36,27 @@
         <div class="grid gap-4 sm:grid-cols-2">
           <!-- Fila 1: nombre + tipo -->
           <div>
-            <label for="productName" class="mb-1.5 block text-sm font-medium text-heading">Nombre del producto *</label>
-            <select id="productName" formControlName="productNameId" class="input-field">
-              <option value="">Selecciona...</option>
-              @for (n of data()!.names; track n.id) {
-                <option [value]="n.id">{{ n.name }}</option>
-              }
-            </select>
+            <app-catalog-field
+              catalog="names"
+              label="Nombre del producto *"
+              placeholder="Buscar nombre..."
+              [items]="data()!.names"
+              [control]="form.controls.productNameId"
+            />
             @if (form.controls.productNameId.touched && form.controls.productNameId.invalid) {
               <p class="mt-1 text-xs text-red-500">Selecciona un nombre</p>
             }
           </div>
 
           <div>
-            <label for="type" class="mb-1.5 block text-sm font-medium text-heading">Tipo *</label>
-            <select id="type" formControlName="productTypeId" class="input-field">
-              <option value="">Selecciona...</option>
-              @for (t of data()!.types; track t.id) {
-                <option [value]="t.id">{{ t.name }}</option>
-              }
-            </select>
+            <app-catalog-field
+              catalog="types"
+              label="Tipo *"
+              placeholder="Buscar tipo..."
+              [items]="data()!.types"
+              [kinds]="kinds()"
+              [control]="form.controls.productTypeId"
+            />
             @if (form.controls.productTypeId.touched && form.controls.productTypeId.invalid) {
               <p class="mt-1 text-xs text-red-500">Selecciona un tipo</p>
             }
@@ -63,23 +64,23 @@
 
           <!-- Fila 2: color + calidad -->
           <div>
-            <label for="color" class="mb-1.5 block text-sm font-medium text-heading">Color</label>
-            <select id="color" formControlName="colorId" class="input-field">
-              <option value="">Sin color</option>
-              @for (c of data()!.colors; track c.id) {
-                <option [value]="c.id">{{ c.name }}</option>
-              }
-            </select>
+            <app-catalog-field
+              catalog="colors"
+              label="Color"
+              placeholder="Sin color"
+              [items]="data()!.colors"
+              [control]="form.controls.colorId"
+            />
           </div>
 
           <div>
-            <label for="quality" class="mb-1.5 block text-sm font-medium text-heading">Calidad</label>
-            <select id="quality" formControlName="qualityId" class="input-field">
-              <option value="">Sin calidad</option>
-              @for (q of data()!.qualities; track q.id) {
-                <option [value]="q.id">{{ q.name }}</option>
-              }
-            </select>
+            <app-catalog-field
+              catalog="qualities"
+              label="Calidad"
+              placeholder="Sin calidad"
+              [items]="data()!.qualities"
+              [control]="form.controls.qualityId"
+            />
           </div>
 
           <!-- Fila 3: código de barras + seguimiento -->
@@ -187,12 +188,13 @@
           </div>
 
           <div class="grid gap-3 sm:grid-cols-[12rem_1fr]">
-            <select class="input-field" (change)="onBrandChange($any($event.target).value)" aria-label="Marca">
-              <option value="">Marca...</option>
-              @for (b of data()!.brands; track b.id) {
-                <option [value]="b.id">{{ b.name }}</option>
-              }
-            </select>
+            <!-- Marca: select con buscador -->
+            <app-search-select
+              [options]="data()!.brands"
+              placeholder="Marca..."
+              [clearable]="true"
+              [formControl]="brandControl"
+            />
 
             <!-- Combobox: chips + input en la misma caja -->
             <div
