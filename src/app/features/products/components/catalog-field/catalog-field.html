@@ -1,0 +1,28 @@
+<label [for]="catalog()" class="mb-1.5 block text-sm font-medium text-heading">{{ label() }}</label>
+<div class="flex gap-2">
+  <app-search-select class="min-w-0 flex-1" [inputId]="catalog()" [options]="list()"
+    [placeholder]="placeholder()" [formControl]="control()">
+    <ng-template #option let-o>
+      <span class="text-heading">{{ asItem(o).name }}</span>
+      @if (!asItem(o).isSystem) {
+        <button type="button"
+          class="ml-auto cursor-pointer rounded p-1 text-text-subtle hover:bg-red-500/10 hover:text-red-500"
+          [attr.aria-label]="'Eliminar ' + asItem(o).name"
+          (click)="remove(asItem(o), $event)">
+          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round"
+              d="M6 7h12M9 7V4h6v3m-8 0l1 13h8l1-13" />
+          </svg>
+        </button>
+      }
+    </ng-template>
+  </app-search-select>
+
+  <button type="button" (click)="create()" [attr.aria-label]="'Crear ' + label()"
+    class="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border text-body transition-colors hover:bg-surface-hover hover:text-heading">
+    +
+  </button>
+</div>
+@if (error()) {
+  <p class="mt-1 text-xs text-red-500">{{ error() }}</p>
+}
