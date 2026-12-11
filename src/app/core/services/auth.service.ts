@@ -9,7 +9,7 @@ import { ADMIN_GROUPS } from '../constants/groups';
 // 👇 Deben ser IDÉNTICOS a los del TokenService del otro frontend
 const TOKEN_KEY = 'access_token';
 const REMEMBER_KEY = 'remember_me';
-const COOKIE_DOMAIN = '.tudominio.com';
+const COOKIE_DOMAIN = '.teamcellmania.com';
 const REMEMBER_DAYS = 30;
 
 @Injectable({ providedIn: 'root' })
