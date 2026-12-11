@@ -4,7 +4,7 @@
     [placeholder]="placeholder()" [formControl]="control()">
     <ng-template #option let-o>
       <span class="text-heading">{{ asItem(o).name }}</span>
-      @if (!asItem(o).isSystem) {
+      @if (!asItem(o).isSystem && canManageCatalog()) {
         <button type="button"
           class="ml-auto cursor-pointer rounded p-1 text-text-subtle hover:bg-red-500/10 hover:text-red-500"
           [attr.aria-label]="'Eliminar ' + asItem(o).name"
@@ -18,10 +18,12 @@
     </ng-template>
   </app-search-select>
 
-  <button type="button" (click)="create()" [attr.aria-label]="'Crear ' + label()"
-    class="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border text-body transition-colors hover:bg-surface-hover hover:text-heading">
-    +
-  </button>
+  @if (canManageCatalog()) {
+    <button type="button" (click)="create()" [attr.aria-label]="'Crear ' + label()"
+      class="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border text-body transition-colors hover:bg-surface-hover hover:text-heading">
+      +
+    </button>
+  }
 </div>
 @if (error()) {
   <p class="mt-1 text-xs text-red-500">{{ error() }}</p>

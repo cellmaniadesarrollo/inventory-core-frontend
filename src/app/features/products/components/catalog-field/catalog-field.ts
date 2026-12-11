@@ -1,4 +1,4 @@
-import { Component, inject, input, linkedSignal, signal } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { SearchSelect } from '../../../../shared/components/search-select/search-select';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Dialog } from '@angular/cdk/dialog';
@@ -6,6 +6,8 @@ import { CatalogsService } from '../../services/catalogs.service';
 import { CatalogKey } from '../../types/catalog.types';
 import { CatalogItem } from '../../types/product.types';
 import { CatalogCreateDialog } from '../catalog-create-dialog/catalog-create-dialog';
+import { AuthService } from '../../../../core/services/auth.service';
+import { ACCESS } from '../../../../core/constants/groups';
 
 @Component({
   imports: [ReactiveFormsModule, SearchSelect],
@@ -16,6 +18,7 @@ import { CatalogCreateDialog } from '../catalog-create-dialog/catalog-create-dia
 export class CatalogField {
   private readonly dialog = inject(Dialog);
   private readonly service = inject(CatalogsService);
+  private readonly auth = inject(AuthService);
 
   readonly catalog = input.required<CatalogKey>();
   readonly label = input.required<string>();
@@ -29,11 +32,19 @@ export class CatalogField {
   readonly list = linkedSignal(() => this.items());
   readonly error = signal<string | null>(null);
 
+  // Solo COMPANY_ADMIN, ADMINS y CATALOG_MANAGER pueden crear o eliminar catálogos
+  readonly canManageCatalog = computed(() => {
+    const groups = this.auth.user()?.groups ?? [];
+    return ACCESS.catalogs.some(g => groups.includes(g));
+  });
+
   asItem(o: unknown): CatalogItem {
     return o as CatalogItem;
   }
 
   create() {
+    if (!this.canManageCatalog()) return;
+
     this.error.set(null);
     const ref = this.dialog.open<CatalogItem>(CatalogCreateDialog, {
       data: { catalog: this.catalog(), kinds: this.kinds(), areas: this.areas() },
@@ -47,7 +58,9 @@ export class CatalogField {
 
   remove(item: CatalogItem, e: Event) {
     e.stopPropagation();
+    if (!this.canManageCatalog()) return;
     if (!confirm(`¿Eliminar "${item.name}"?`)) return;
+
     this.error.set(null);
     this.service.remove(this.catalog(), item.id).subscribe({
       next: () => {
