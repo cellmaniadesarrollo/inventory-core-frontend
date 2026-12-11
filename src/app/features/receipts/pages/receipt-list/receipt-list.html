@@ -47,7 +47,8 @@
   </div>
   }
   @if (printRetry(); as pr) {
-  <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300/60 bg-amber-500/10 px-4 py-3 text-sm text-amber-700 shadow-sm dark:text-amber-300"
+  <div
+    class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300/60 bg-amber-500/10 px-4 py-3 text-sm text-amber-700 shadow-sm dark:text-amber-300"
     role="alert">
     <span>
       Ingreso{{ pr.code ? ' #' + pr.code : '' }} registrado, pero {{ pr.items.length }}
@@ -77,8 +78,8 @@
               d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
           </svg>
         </span>
-        <input type="text" [formControl]="search" autocomplete="off"
-          placeholder="Buscar: proveedor, RUC, documento..." aria-label="Buscar ingresos"
+        <input type="text" [formControl]="search" autocomplete="off" placeholder="Buscar: proveedor, RUC, documento..."
+          aria-label="Buscar ingresos"
           class="input-field pl-10 pr-10 text-xs py-2 shadow-none focus:ring-2 focus:ring-primary/20" />
         @if (searchText()) {
         <button type="button" (click)="clearSearch()"
@@ -92,7 +93,8 @@
       </div>
 
       <div class="w-[calc(50%-0.3125rem)] sm:w-36 flex-shrink-0">
-        <select class="input-field text-xs py-2" (change)="setStatus($any($event.target).value)" aria-label="Filtrar por estado">
+        <select class="input-field text-xs py-2" (change)="setStatus($any($event.target).value)"
+          aria-label="Filtrar por estado">
           <option value="">Estado: Todos</option>
           @for (o of statusOptions(); track o.value) {
           <option [value]="o.value" [selected]="o.value === query().status">{{ o.label }}</option>
@@ -101,7 +103,8 @@
       </div>
 
       <div class="w-[calc(50%-0.3125rem)] sm:w-36 flex-shrink-0">
-        <select class="input-field text-xs py-2" (change)="setPayment($any($event.target).value)" aria-label="Filtrar por pago">
+        <select class="input-field text-xs py-2" (change)="setPayment($any($event.target).value)"
+          aria-label="Filtrar por pago">
           <option value="">Pago: Todos</option>
           @for (o of paymentOptions(); track o.value) {
           <option [value]="o.value" [selected]="o.value === query().paymentStatus">{{ o.label }}</option>
@@ -122,17 +125,20 @@
 
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
       <div>
-        <label for="f-doctype" class="mb-1 block text-[11px] font-medium text-text-subtle uppercase tracking-wider">Tipo de documento</label>
+        <label for="f-doctype" class="mb-1 block text-[11px] font-medium text-text-subtle uppercase tracking-wider">Tipo
+          de documento</label>
         <select id="f-doctype" class="input-field text-xs py-2" (change)="setDocType($any($event.target).value)">
           <option value="">Todos los documentos</option>
           @for (t of documentTypes(); track t.id) {
-          <option [value]="t.id" [selected]="t.id === query().documentTypeId">{{ t.name }}{{ t.active ? '' : ' (inactivo)' }}</option>
+          <option [value]="t.id" [selected]="t.id === query().documentTypeId">{{ t.name }}{{ t.active ? '' : '
+            (inactivo)' }}</option>
           }
         </select>
       </div>
 
       <div>
-        <label for="sortBy" class="mb-1 block text-[11px] font-medium text-text-subtle uppercase tracking-wider">Ordenar por</label>
+        <label for="sortBy" class="mb-1 block text-[11px] font-medium text-text-subtle uppercase tracking-wider">Ordenar
+          por</label>
         <div class="flex gap-1.5">
           <select id="sortBy" class="input-field text-xs py-2 flex-1" (change)="setSortBy($any($event.target).value)">
             @for (o of sortOptions(); track o.value) {
@@ -149,7 +155,8 @@
       </div>
 
       <div>
-        <label class="mb-1 block text-[11px] font-medium text-text-subtle uppercase tracking-wider">Rango de fechas</label>
+        <label class="mb-1 block text-[11px] font-medium text-text-subtle uppercase tracking-wider">Rango de
+          fechas</label>
         <app-date-range-picker [formControl]="dateRangeControl" placeholder="Seleccionar rango"></app-date-range-picker>
       </div>
     </div>
@@ -168,7 +175,8 @@
   <div class="rounded-2xl border border-border/70 bg-surface/30 px-6 py-14 text-center">
     <p class="font-semibold text-heading">{{ hasActive() ? 'Sin resultados' : 'Aún no hay ingresos registrados' }}</p>
     <p class="mt-1 text-xs text-text-subtle max-w-sm mx-auto">
-      {{ hasActive() ? 'No encontramos coincidencias con los filtros aplicados.' : 'Comienza registrando tu primer ingreso.' }}
+      {{ hasActive() ? 'No encontramos coincidencias con los filtros aplicados.' : 'Comienza registrando tu primer
+      ingreso.' }}
     </p>
     @if (hasActive()) {
     <button type="button" (click)="clear()"
@@ -218,39 +226,53 @@
           </div>
         </div>
 
-        <div class="border-t border-border/40 pt-2.5">
+        <div class="border-t border-border/40 pt-2.5 space-y-2.5">
           <div class="flex items-center justify-between gap-2">
             <div>
               <span class="text-[10px] text-text-subtle uppercase block">Total</span>
-              <span class="font-extrabold text-emerald-700 dark:text-emerald-300 text-base tabular-nums">{{ r.total }}</span>
+              <span class="font-extrabold text-emerald-700 dark:text-emerald-300 text-base tabular-nums">{{ r.total
+                }}</span>
               @if (r.paymentStatus !== 'PAID') {
-              <span class="block text-[10px] tabular-nums text-amber-700 dark:text-amber-300">Saldo {{ r.balance }}</span>
+              <span class="block text-[10px] tabular-nums text-amber-700 dark:text-amber-300">Saldo {{ r.balance
+                }}</span>
               }
             </div>
-            <button type="button" (click)="openDetail(r.id)"
-              class="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-border/80 bg-surface px-3 py-1.5 text-xs font-semibold text-heading shadow-xs hover:bg-surface-hover hover:text-primary">
-              <span>Detalle</span>
-              <svg class="h-3.5 w-3.5 opacity-60" fill="none" viewBox="0 0 24 24" stroke="currentColor"
-                stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
-              </svg>
-            </button>
+            <div class="flex items-center gap-1.5">
+              <button type="button" (click)="openPayment(r)"
+                [disabled]="r.status === 'VOIDED' || r.paymentStatus === 'PAID'"
+                class="cursor-pointer rounded-xl border border-border/80 bg-surface px-3 py-1.5 text-xs font-semibold text-primary shadow-xs hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-40">
+                Pagar
+              </button>
+              <button type="button" (click)="openDetail(r.id)"
+                class="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-border/80 bg-surface px-3 py-1.5 text-xs font-semibold text-heading shadow-xs hover:bg-surface-hover hover:text-primary">
+                <span>Detalle</span>
+                <svg class="h-3.5 w-3.5 opacity-60" fill="none" viewBox="0 0 24 24" stroke="currentColor"
+                  stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+                </svg>
+              </button>
+            </div>
           </div>
 
-          <div class="mt-2.5 flex flex-wrap items-center gap-1.5">
-            <button type="button" (click)="openPayment(r)"
-              [disabled]="r.status === 'VOIDED' || r.paymentStatus === 'PAID'"
-              class="cursor-pointer rounded-xl border border-border/80 bg-surface px-3 py-1.5 text-xs font-semibold text-heading shadow-xs hover:bg-surface-hover hover:text-primary disabled:cursor-not-allowed disabled:opacity-40">
-              Registrar pago
-            </button>
-            @for (p of [{ v: 'DYMO', l: 'Dymo' }, { v: 'ZEBRA', l: 'Zebra' }]; track p.v) {
-            <button type="button" (click)="printLabels(r, $any(p.v))"
-              [disabled]="!!printingKey() || r.status === 'VOIDED'"
-              [attr.title]="'Imprimir etiquetas en ' + p.l"
-              class="cursor-pointer rounded-xl border border-border/80 bg-surface px-3 py-1.5 text-xs font-semibold text-heading shadow-xs hover:bg-surface-hover hover:text-primary disabled:cursor-not-allowed disabled:opacity-40">
-              {{ printingKey() === r.id + ':' + p.v ? 'Cargando...' : 'Etiq. ' + p.l }}
-            </button>
-            }
+          <!-- Recuadro Imprimir Etiquetas (Móvil) -->
+          <div
+            class="flex items-center justify-between gap-2 rounded-xl border border-dashed border-primary/30 bg-primary/5 px-2.5 py-2 dark:bg-primary/10">
+            <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-primary">
+              <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round"
+                  d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0110.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0l.229 2.523a1.125 1.125 0 01-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0021 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 00-1.913-.247M6.34 18H5.25A2.25 2.25 0 013 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 011.913-.247m10.5 0a48.536 48.536 0 00-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5zm-3 0h.008v.008H15V10.5z" />
+              </svg>
+              Imprimir etiquetas
+            </span>
+            <div class="flex items-center gap-1.5">
+              @for (p of [{ v: 'DYMO', l: 'Dymo' }, { v: 'ZEBRA', l: 'Zebra' }]; track p.v) {
+              <button type="button" (click)="printLabels(r, $any(p.v))"
+                [disabled]="!!printingKey() || r.status === 'VOIDED'" [attr.title]="'Imprimir etiquetas en ' + p.l"
+                class="cursor-pointer rounded-lg border border-border bg-surface px-2.5 py-1 text-xs font-semibold text-heading shadow-2xs transition-colors hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-40">
+                {{ printingKey() === r.id + ':' + p.v ? '...' : p.l }}
+              </button>
+              }
+            </div>
           </div>
         </div>
       </article>
@@ -260,7 +282,8 @@
     <!-- VISTA ESCRITORIO -->
     <div class="hidden md:flex flex-col gap-1">
       @for (r of items(); track r.id) {
-      <article class="group relative rounded-2xl border border-border/70 bg-surface/50 p-4 transition-all hover:bg-surface/80 hover:shadow-md">
+      <article
+        class="group relative rounded-2xl border border-border/70 bg-surface/50 p-4 transition-all hover:bg-surface/80 hover:shadow-md">
         <div class="flex items-center justify-between gap-6">
 
           <div class="flex items-center gap-4 flex-1 min-w-0">
@@ -284,11 +307,13 @@
 
               <div class="flex items-center flex-wrap gap-x-4 gap-y-1 text-xs text-text-subtle">
                 <div class="flex items-center gap-1.5">
-                  <span class="font-semibold text-heading truncate max-w-[200px]" [attr.title]="r.supplier.name">{{ r.supplier.name }}</span>
+                  <span class="font-semibold text-heading truncate max-w-[200px]" [attr.title]="r.supplier.name">{{
+                    r.supplier.name }}</span>
                   <span class="font-mono text-[11px] opacity-80">({{ r.supplier.identification }})</span>
                 </div>
 
-                <div class="flex items-center gap-1 bg-primary/10 text-primary px-2 py-0.5 rounded-md font-medium text-[11px]">
+                <div
+                  class="flex items-center gap-1 bg-primary/10 text-primary px-2 py-0.5 rounded-md font-medium text-[11px]">
                   <span>{{ r.documentType.name }}:</span>
                   <span class="font-mono font-semibold">{{ r.documentNumber || 'S/N' }}</span>
                   @if (r.hasDocument) {
@@ -296,7 +321,8 @@
                   }
                 </div>
 
-                <div class="flex items-center gap-1 bg-teal-500/10 text-teal-800 dark:text-teal-200 px-2 py-0.5 rounded-lg text-[11px] font-medium border border-teal-500/20">
+                <div
+                  class="flex items-center gap-1 bg-teal-500/10 text-teal-800 dark:text-teal-200 px-2 py-0.5 rounded-lg text-[11px] font-medium border border-teal-500/20">
                   <span>Prod:</span>
                   <span class="font-semibold">{{ r.linesCount }} líns ({{ r.unitsCount }} uds)</span>
                 </div>
@@ -319,7 +345,7 @@
               }
             </div>
 
-            <div class="flex items-center gap-1.5">
+            <div class="flex items-center gap-2">
               <button type="button" (click)="openPayment(r)"
                 [disabled]="r.status === 'VOIDED' || r.paymentStatus === 'PAID'"
                 [attr.title]="r.status === 'VOIDED' ? 'Ingreso anulado' : r.paymentStatus === 'PAID' ? 'Pagado' : 'Registrar pago'"
@@ -327,20 +353,35 @@
                 Pagar
               </button>
 
-              @for (p of [{ v: 'DYMO', l: 'Dymo' }, { v: 'ZEBRA', l: 'Zebra' }]; track p.v) {
-              <button type="button" (click)="printLabels(r, $any(p.v))"
-                [disabled]="!!printingKey() || r.status === 'VOIDED'"
-                [attr.title]="r.status === 'VOIDED' ? 'Ingreso anulado' : 'Imprimir etiquetas en ' + p.l"
-                class="flex h-10 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-body transition-all hover:border-primary hover:bg-surface-hover hover:text-primary disabled:cursor-not-allowed disabled:opacity-40">
-                {{ printingKey() === r.id + ':' + p.v ? 'Cargando...' : p.l }}
-              </button>
-              }
+              <!-- Recuadro Imprimir Etiquetas (Escritorio) -->
+              <div
+                class="flex flex-col justify-center rounded-xl border border-dashed border-primary/30 bg-primary/5 px-2.5 py-1.5 dark:bg-primary/10">
+                <span
+                  class="mb-1 flex items-center justify-center gap-1 text-[9px] font-bold uppercase tracking-wider text-primary">
+                  <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                      d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0110.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0l.229 2.523a1.125 1.125 0 01-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0021 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 00-1.913-.247M6.34 18H5.25A2.25 2.25 0 013 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 011.913-.247m10.5 0a48.536 48.536 0 00-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5zm-3 0h.008v.008H15V10.5z" />
+                  </svg>
+                  Etiquetas
+                </span>
+                <div class="flex items-center gap-1">
+                  @for (p of [{ v: 'DYMO', l: 'Dymo' }, { v: 'ZEBRA', l: 'Zebra' }]; track p.v) {
+                  <button type="button" (click)="printLabels(r, $any(p.v))"
+                    [disabled]="!!printingKey() || r.status === 'VOIDED'"
+                    [attr.title]="r.status === 'VOIDED' ? 'Ingreso anulado' : 'Imprimir etiquetas en ' + p.l"
+                    class="flex h-6 cursor-pointer items-center justify-center rounded-lg border border-border/80 bg-surface px-2.5 text-[11px] font-semibold text-body transition-all hover:border-primary hover:bg-surface-hover hover:text-primary disabled:cursor-not-allowed disabled:opacity-40">
+                    {{ printingKey() === r.id + ':' + p.v ? '...' : p.l }}
+                  </button>
+                  }
+                </div>
+              </div>
 
               <button type="button" (click)="openDetail(r.id)"
                 class="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-heading shadow-sm transition-all hover:border-primary hover:bg-surface-hover hover:text-primary hover:shadow-md active:scale-[0.96]"
                 title="Ver detalle de ingreso" aria-label="Ver detalle de ingreso">
                 <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
+                  <path stroke-linecap="round" stroke-linejoin="round"
+                    d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
                   <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                 </svg>
               </button>

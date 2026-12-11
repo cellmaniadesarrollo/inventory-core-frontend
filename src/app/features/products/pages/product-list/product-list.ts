@@ -228,6 +228,7 @@ export class ProductList {
       width: '48rem',
       maxWidth: '95vw',
       autoFocus: 'dialog',
+      disableClose: true,
     });
 
     ref.closed.subscribe(product => {
