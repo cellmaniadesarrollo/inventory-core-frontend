@@ -2,9 +2,10 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { Location } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { forkJoin } from 'rxjs';
+import { toObservable, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { catchError, debounceTime, distinctUntilChanged, of, switchMap } from 'rxjs';
 import { InvoicesService } from '../../services/invoice.service';
-import { Invoice, InvoiceDetail, VatRateOption } from '../../types/invoice.type';
+import { DocumentItem, InvoiceDetail, VatRateOption } from '../../types/invoice.type';
 
 const EPS = 0.0000005;
 const today = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD en hora local
@@ -21,7 +22,8 @@ export class CreditNoteForm {
   private readonly fb = inject(FormBuilder);
 
   readonly invoice = signal<InvoiceDetail | null>(null);
-  readonly candidates = signal<Invoice[]>([]);
+  readonly candidates = signal<DocumentItem[]>([]);
+  readonly searching = signal(false);
   readonly rates = signal<VatRateOption[]>([]);
   readonly loading = signal(true);
   readonly loadingInvoice = signal(false);
@@ -50,35 +52,15 @@ export class CreditNoteForm {
     (this.invoice()?.lines ?? []).some((l) => Number(l.pendingQuantity) > EPS),
   );
 
-  private norm = (s: string) =>
-    s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-
-  numberOf(c: Invoice): string {
-    return `${c.series.slice(0, 3)}-${c.series.slice(3)}-${c.sequence}`;
-  }
-
-  /** Coincidencias por nombre, cédula/RUC o número de factura (mínimo 2 caracteres). */
-  readonly results = computed(() => {
-    const q = this.norm(this.query().trim());
-    if (q.length < 2) return [];
-    return this.candidates()
-      .filter(
-        (c) =>
-          this.norm(c.buyerName).includes(q) ||
-          (c.buyerIdNumber ?? '').includes(q) ||
-          this.numberOf(c).includes(q),
-      )
-      .slice(0, 8);
-  });
+  /** Resultados de la búsqueda en el servidor (facturas autorizadas). */
+  readonly results = this.candidates;
 
   constructor() {
     const id = this.route.snapshot.paramMap.get('id');
-    forkJoin([this.api.vatRates(), this.api.list()]).subscribe({
-      next: ([vat, list]) => {
+
+    this.api.vatRates().subscribe({
+      next: (vat) => {
         this.rates.set(vat.items);
-        this.candidates.set(
-          list.items.filter((d) => d.documentTypeCode === '01' && d.statusCode === 'AUT'),
-        );
         this.loading.set(false);
         if (id) this.select(id);
       },
@@ -87,6 +69,29 @@ export class CreditNoteForm {
         this.loading.set(false);
       },
     });
+
+    // Búsqueda en el servidor, mínimo 2 caracteres
+    toObservable(this.query)
+      .pipe(
+        debounceTime(300),
+        distinctUntilChanged(),
+        switchMap((q) => {
+          const text = q.trim();
+          if (text.length < 2) {
+            this.searching.set(false);
+            return of(null);
+          }
+          this.searching.set(true);
+          return this.api
+            .list({ search: text, kinds: ['FACTURA'], statusCode: 'AUT', limit: 8, page: 1 })
+            .pipe(catchError(() => of(null)));
+        }),
+        takeUntilDestroyed(),
+      )
+      .subscribe((res) => {
+        this.searching.set(false);
+        this.candidates.set(res?.items ?? []);
+      });
   }
 
   onSearch(e: Event) {
@@ -104,6 +109,7 @@ export class CreditNoteForm {
   select(id: string) {
     if (!id) return;
     this.query.set('');
+    this.candidates.set([]);
     this.loadingInvoice.set(true);
     this.error.set(null);
     this.api.get(id).subscribe({

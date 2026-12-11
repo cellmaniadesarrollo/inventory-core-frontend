@@ -1,210 +1,338 @@
 <section class="space-y-5">
-  <header class="flex flex-wrap items-center justify-between gap-3">
+  <!-- Encabezado -->
+  <div class="flex flex-wrap items-center justify-between gap-3 pb-1">
     <div>
-      <h1 class="text-xl text-heading">Documentos</h1>
-      <p class="text-sm text-body">{{ items().length }} documento(s)</p>
+      <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-heading">Documentos</h2>
+      <p class="text-xs sm:text-sm text-text-subtle mt-0.5">
+        @if (meta(); as m) {
+          Un total de <span class="font-semibold text-heading">{{ m.total }}</span>
+          {{ m.total === 1 ? 'documento' : 'documentos' }}.
+        } @else {
+          Facturas, notas, recibos y retornos.
+        }
+      </p>
     </div>
     <div class="flex gap-2">
       @if (canManage()) {
-        <a routerLink="retornos/nuevo" class="rounded-lg border border-border px-4 py-2 text-sm hover:bg-surface-hover">Retorno</a>
+        <a routerLink="retornos/nuevo" class="rounded-xl border border-border px-4 py-2.5 text-sm font-semibold hover:bg-surface-hover">Retorno</a>
       }
       @if (isAdmin()) {
-        <a routerLink="notas-credito/nueva" class="rounded-lg border border-border px-4 py-2 text-sm hover:bg-surface-hover">Nota de crédito</a>
+        <a routerLink="notas-credito/nueva" class="rounded-xl border border-border px-4 py-2.5 text-sm font-semibold hover:bg-surface-hover">Nota de crédito</a>
       }
-      <a routerLink="nueva" class="btn-primary">Nueva venta</a>
+      <a routerLink="nueva" class="btn-primary rounded-xl px-4 py-2.5 text-sm font-semibold">Nueva venta</a>
     </div>
-  </header>
+  </div>
 
+  <!-- Avisos -->
   @if (error()) {
-    <div class="flex items-center justify-between gap-3 rounded-xl border border-red-300/60 bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300">
+    <div class="flex items-center justify-between gap-3 rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-600 dark:text-red-400" role="alert">
       <span>{{ error() }}</span>
-      <button type="button" (click)="reload()" class="font-semibold underline">Reintentar</button>
+      <div class="flex gap-3">
+        <button type="button" (click)="reload()" class="font-semibold underline">Reintentar</button>
+        <button type="button" (click)="dismissError()" aria-label="Cerrar aviso">✕</button>
+      </div>
     </div>
   }
 
   @if (retryError()) {
-    <p class="rounded-xl border border-red-300/60 bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300">
-      {{ retryError() }}
-    </p>
+    <p class="rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-600 dark:text-red-400">{{ retryError() }}</p>
   }
 
   @if (printMsg(); as m) {
-    <p class="rounded-xl border px-4 py-3 text-sm"
+    <p class="rounded-2xl border px-4 py-3 text-sm"
        [class]="m.ok
-         ? 'border-emerald-300/60 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-         : 'border-red-300/60 bg-red-500/10 text-red-700 dark:text-red-300'">
+         ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+         : 'border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400'">
       {{ m.text }}
     </p>
   }
 
-  @if (!loading() && all().length > 0) {
-    <div class="flex flex-wrap gap-2">
-      @for (c of chips(); track c.key) {
-        <button
-          type="button"
-          (click)="filter.set(c.key)"
-          class="rounded-full border px-3 py-1 text-xs font-semibold"
-          [class]="filter() === c.key ? 'border-transparent bg-primary text-white' : 'border-border text-body hover:bg-surface-hover'"
-        >
-          {{ c.label }} · {{ c.count }}
+  <!-- Búsqueda, filtros y orden -->
+  <div class="rounded-2xl border border-border/70 bg-surface/60 backdrop-blur-md p-3.5 sm:p-4 shadow-sm space-y-3.5">
+    <div class="flex flex-wrap items-center gap-3">
+      <div class="relative w-full sm:w-auto sm:flex-1">
+        <span class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-text-subtle">
+          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+          </svg>
+        </span>
+        <input type="text" [formControl]="search" autocomplete="off"
+          placeholder="Cliente, producto, número, orden... (varias palabras, en cualquier orden)"
+          aria-label="Buscar documentos"
+          class="input-field pl-10 pr-10 text-sm shadow-none focus:ring-2 focus:ring-primary/20" />
+        @if (searchText()) {
+          <button type="button" (click)="clearSearch()"
+            class="absolute inset-y-0 right-3 text-text-subtle hover:text-heading" aria-label="Borrar búsqueda">✕</button>
+        }
+      </div>
+
+      @if (hasActive()) {
+        <button type="button" (click)="clear()"
+          class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-primary rounded-xl border border-primary/20 hover:bg-primary/10 transition-colors">
+          Limpiar filtros
         </button>
       }
     </div>
-  }
 
-  @if (loading()) {
-    <p class="text-sm text-body">Cargando documentos...</p>
-  } @else {
-    <div class="surface-card divide-y divide-border">
-      @if (items().length) {
-        <div class="hidden gap-x-3 px-3 py-2 text-[11px] font-semibold uppercase text-text-subtle lg:grid lg:grid-cols-[8rem_minmax(0,1.3fr)_minmax(0,1.3fr)_9rem_7rem_6rem_2.5rem]">
-          <span>Documento</span>
-          <span>Cliente</span>
-          <span>Detalle</span>
-          <span>Emisión</span>
-          <span>Estado</span>
-          <span class="text-right">Total</span>
-          <span></span>
-        </div>
-      }
-
-      @for (d of items(); track d.kind + d.id) {
-        <article class="px-3 py-2">
-          <div class="grid grid-cols-2 items-center gap-x-3 gap-y-1 lg:grid-cols-[8rem_minmax(0,1.3fr)_minmax(0,1.3fr)_9rem_7rem_6rem_2.5rem]">
-            <div class="min-w-0">
-              <span class="inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold" [class]="kindClass(d)">
-                {{ kindLabel(d) }}
-              </span>
-              <p class="truncate text-xs font-semibold text-text" [title]="d.number">{{ d.number }}</p>
-            </div>
-
-            <div class="min-w-0">
-              <p class="truncate text-sm text-text" [title]="d.buyerName + ' ' + (d.buyerEmail ?? '')">{{ d.buyerName }}</p>
-              <p class="truncate text-xs text-text-subtle">{{ d.buyerIdNumber }}</p>
-            </div>
-
-            <div class="min-w-0 text-xs text-body">
-              @if (d.lines.length) {
-                <button type="button" (click)="openDetail(d)" class="block max-w-full truncate text-left hover:text-primary hover:underline">
-                  {{ +d.lines[0].quantity }} × {{ d.lines[0].description }}@if (d.lines.length > 1) { (+{{ d.lines.length - 1 }} más) }
-                </button>
-              }
-              @if (d.kind === 'NOTA_CREDITO') {
-                <p class="truncate text-text-subtle" [title]="d.reason">
-                  @if (modifiedNumber(d); as n) { Factura {{ n }} · } {{ d.reason }}
-                </p>
-              }
-              @if (d.kind === 'RETORNO' && relatedNumber(d); as n) {
-                <p class="truncate text-text-subtle">Recibo original {{ n }}</p>
-              }
-            </div>
-
-            <div class="min-w-0 text-xs">
-              <p class="text-body">{{ date(d.issueDate) }} {{ time(d.createdAt) }}</p>
-              <p class="truncate text-text-subtle" [title]="d.createdByName ?? ''">{{ d.createdByName || 'Sin registro' }}</p>
-            </div>
-
-            <div>
-              <span class="inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold" [class]="statusClass(d)">
-                {{ statusLabel(d) }}
-              </span>
-            </div>
-
-            <p class="text-right text-sm font-semibold tabular-nums text-text">{{ d.total }}</p>
-
-            <div class="col-span-2 flex items-center justify-end gap-1 lg:col-span-1">
-              @if (canPrint(d)) {
-                <button type="button" class="rounded-lg p-1.5 text-primary hover:bg-surface-hover disabled:animate-pulse disabled:opacity-50"
-                        title="Imprimir" [attr.aria-label]="'Imprimir ' + d.number"
-                        [disabled]="printing() === d.id" (click)="print(d)">
-                  <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M7 8V3h10v5" />
-                    <path d="M7 17H4v-9h16v9h-3" />
-                    <path d="M7 14h10v7H7z" />
-                  </svg>
-                </button>
-              }
-
-              @if (canPdf(d)) {
-                <button type="button" class="rounded-lg p-1.5 text-primary hover:bg-surface-hover"
-                        title="Ver PDF" [attr.aria-label]="'Ver PDF de ' + d.number"
-                        (click)="pdfDoc.set(d)">
-                  <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M14 3H6v18h12V7z" />
-                    <path d="M14 3v4h4" />
-                    <path d="M9 13h6M9 17h6" />
-                  </svg>
-                </button>
-              }
-            </div>
-          </div>
-
-          @if (canRetry(d) || canCredit(d) || canReturn(d) || canFix(d) || d.errorMessage) {
-            <div class="mt-1 flex flex-wrap items-center justify-end gap-3 text-xs font-semibold text-primary">
-              @if (d.errorMessage || canFix(d)) {
-                <p class="mr-auto min-w-0 flex-1 truncate font-normal text-red-700 dark:text-red-300" [title]="d.errorMessage ?? ''">
-                  {{ d.errorMessage || 'La factura no fue autorizada por el SRI.' }}
-                </p>
-              }
-              @if (canRetry(d)) {
-                <button type="button" class="hover:underline disabled:opacity-50" [disabled]="retrying() === d.id" (click)="retry(d)">
-                  {{ retrying() === d.id ? 'Reintentando...' : 'Reintentar envío' }}
-                </button>
-              }
-              @if (canFix(d)) {
-                <a [routerLink]="['corregir', d.id]" class="hover:underline">Corregir y reenviar</a>
-              }
-              @if (canCredit(d)) {
-                <a [routerLink]="['notas-credito/nueva', d.id]" class="hover:underline">Nota de crédito</a>
-              }
-              @if (canReturn(d)) {
-                <a [routerLink]="['retornos/nuevo', d.id]" class="hover:underline">Devolver</a>
-              }
-            </div>
-          }
-        </article>
-      } @empty {
-        @if (!error()) {
-          <p class="p-8 text-center text-sm text-body">Aún no hay documentos.</p>
+    <!-- Qué tipos ver (selección múltiple) -->
+    @if (kindChips().length) {
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" (click)="clearKinds()"
+          class="rounded-full border px-3 py-1 text-xs font-semibold"
+          [class]="!selectedKinds().length ? 'border-transparent bg-primary text-white' : 'border-border text-body hover:bg-surface-hover'">
+          Todos
+        </button>
+        @for (k of kindChips(); track k.value) {
+          <button type="button" (click)="toggleKind(k.value)"
+            [attr.aria-pressed]="selectedKinds().includes(k.value)"
+            class="rounded-full border px-3 py-1 text-xs font-semibold"
+            [class]="selectedKinds().includes(k.value) ? 'border-transparent bg-primary text-white' : 'border-border text-body hover:bg-surface-hover'">
+            {{ k.label }} · {{ k.count }}
+          </button>
         }
-      }
+      </div>
+    }
+
+    <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-6 pt-1">
+      <form [formGroup]="form" (submit)="$event.preventDefault()" class="contents">
+        @for (f of fields(); track f.key) {
+          <div>
+            <label [for]="'f-' + f.key" class="mb-1 block text-[11px] font-medium text-text-subtle uppercase tracking-wider">{{ f.label }}</label>
+            <select [id]="'f-' + f.key" [formControlName]="f.key" class="input-field text-xs py-2">
+              <option value="">{{ f.empty }}</option>
+              @for (o of f.options; track o.id) {
+                <option [value]="o.id">{{ o.name }}</option>
+              }
+            </select>
+          </div>
+        }
+        <div class="col-span-2">
+          <label class="mb-1 block text-[11px] font-medium text-text-subtle uppercase tracking-wider">Rango de fechas</label>
+          <app-date-range-picker formControlName="range" placeholder="Desde — Hasta" />
+        </div>
+      </form>
+
+      <div class="col-span-2 sm:col-span-1">
+        <label for="sortBy" class="mb-1 block text-[11px] font-medium text-text-subtle uppercase tracking-wider">Ordenar por</label>
+        <div class="flex gap-1.5">
+          <select id="sortBy" class="input-field text-xs py-2 flex-1" (change)="setSortBy($any($event.target).value)">
+            @for (o of sortOptions(); track o.value) {
+              <option [value]="o.value" [selected]="o.value === query().sortBy">{{ o.label }}</option>
+            }
+          </select>
+          <button type="button" (click)="toggleDir()"
+            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-xs font-semibold hover:bg-surface-hover"
+            [attr.aria-label]="query().sortDir === 'ASC' ? 'Orden ascendente' : 'Orden descendente'"
+            [attr.title]="query().sortDir === 'ASC' ? 'Ascendente' : 'Descendente'">
+            {{ query().sortDir === 'ASC' ? '↑' : '↓' }}
+          </button>
+        </div>
+      </div>
     </div>
+  </div>
+
+  <!-- Lista -->
+  @if (!result()) {
+    @if (loading()) {
+      <div class="rounded-2xl border border-border/70 bg-surface/30 p-12 text-center text-body">
+        <div class="inline-block h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent mb-2"></div>
+        <p class="text-sm">Cargando documentos...</p>
+      </div>
+    }
+  } @else {
+    @if (items().length === 0) {
+      <div class="rounded-2xl border border-border/70 bg-surface/30 px-6 py-14 text-center">
+        <p class="font-semibold text-heading">{{ hasActive() ? 'Sin resultados' : 'Aún no hay documentos' }}</p>
+        <p class="mt-1 text-xs text-text-subtle">
+          {{ hasActive() ? 'No encontramos coincidencias con los filtros aplicados.' : 'Emite tu primera venta para verla aquí.' }}
+        </p>
+        @if (hasActive()) {
+          <button type="button" (click)="clear()" class="mt-4 text-xs font-semibold text-primary hover:underline">
+            Limpiar filtros de búsqueda
+          </button>
+        }
+      </div>
+    } @else {
+      <div class="space-y-1 transition-opacity" [class.opacity-60]="loading()">
+        @for (d of items(); track d.kind + d.id) {
+          <article class="rounded-2xl border border-border/70 bg-surface/50 p-4 transition-all hover:bg-surface/80 hover:shadow-md">
+            <div class="grid grid-cols-2 items-center gap-x-4 gap-y-2 lg:grid-cols-[9rem_minmax(0,1.3fr)_minmax(0,1.2fr)_9rem_7rem_6rem_auto]">
+
+              <div class="min-w-0">
+                <span class="inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold" [class]="kindClass(d)">{{ kindLabel(d) }}</span>
+                <p class="truncate font-mono text-xs font-semibold text-heading" [title]="d.number">{{ d.number }}</p>
+                @if (!isReceipt(d)) {
+                  <p class="text-[10px] text-text-subtle">
+                    {{ sourceLabel(d) }}@if (d.sourceId) { · #{{ d.sourceId }} }
+                  </p>
+                }
+              </div>
+
+              <div class="min-w-0">
+                <p class="truncate text-sm font-semibold text-heading" [title]="d.buyerName">{{ d.buyerName }}</p>
+                <p class="truncate text-xs text-text-subtle">{{ d.buyerIdNumber }}</p>
+              </div>
+
+              <div class="min-w-0 text-xs text-body">
+                <button type="button" (click)="openDetail(d)" class="text-left hover:text-primary hover:underline">
+                  {{ d.itemsCount }} {{ d.itemsCount === 1 ? 'ítem' : 'ítems' }} · {{ d.linesCount }} {{ d.linesCount === 1 ? 'línea' : 'líneas' }}
+                </button>
+                @if (d.kind === 'NOTA_CREDITO' || d.kind === 'NOTA_DEBITO') {
+                  <p class="truncate text-text-subtle" [title]="d.reason ?? ''">
+                    @if (d.refNumber) { Factura {{ d.refNumber }} · } {{ d.reason }}
+                  </p>
+                }
+                @if (d.kind === 'RETORNO' && d.refNumber) {
+                  <p class="truncate text-text-subtle">Recibo original {{ d.refNumber }}</p>
+                }
+                @if (d.branchName) {
+                  <p class="truncate text-[10px] text-text-subtle">{{ d.branchName }}</p>
+                }
+              </div>
+
+              <div class="min-w-0 text-xs">
+                <p class="text-body">{{ date(d.issueDate) }} {{ time(d.createdAt) }}</p>
+                <p class="truncate text-text-subtle" [title]="d.createdByName ?? ''">{{ d.createdByName || 'Sin registro' }}</p>
+              </div>
+
+              <div>
+                <span class="inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold" [class]="statusClass(d)">{{ statusLabel(d) }}</span>
+              </div>
+
+              <p class="text-right text-sm font-extrabold tabular-nums text-emerald-700 dark:text-emerald-300">{{ d.total }}</p>
+
+              <div class="col-span-2 flex items-center justify-end gap-1 lg:col-span-1">
+                @if (canPrint(d)) {
+                  <button type="button" class="rounded-lg p-1.5 text-primary hover:bg-surface-hover disabled:animate-pulse disabled:opacity-50"
+                          title="Imprimir" [attr.aria-label]="'Imprimir ' + d.number"
+                          [disabled]="printing() === d.id" (click)="print(d)">
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M7 8V3h10v5" />
+                      <path d="M7 17H4v-9h16v9h-3" />
+                      <path d="M7 14h10v7H7z" />
+                    </svg>
+                  </button>
+                }
+                @if (canPdf(d)) {
+                  <button type="button" class="rounded-lg p-1.5 text-primary hover:bg-surface-hover"
+                          title="Ver PDF" [attr.aria-label]="'Ver PDF de ' + d.number" (click)="pdfDoc.set(d)">
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M14 3H6v18h12V7z" />
+                      <path d="M14 3v4h4" />
+                      <path d="M9 13h6M9 17h6" />
+                    </svg>
+                  </button>
+                }
+              </div>
+            </div>
+
+            @if (canRetry(d) || canCredit(d) || canReturn(d) || canFix(d) || d.errorMessage) {
+              <div class="mt-2 flex flex-wrap items-center justify-end gap-3 border-t border-border/40 pt-2 text-xs font-semibold text-primary">
+                @if (d.errorMessage || canFix(d)) {
+                  <p class="mr-auto min-w-0 flex-1 truncate font-normal text-red-700 dark:text-red-300" [title]="d.errorMessage ?? ''">
+                    {{ d.errorMessage || 'La factura no fue autorizada por el SRI.' }}
+                  </p>
+                }
+                @if (canRetry(d)) {
+                  <button type="button" class="hover:underline disabled:opacity-50" [disabled]="retrying() === d.id" (click)="retry(d)">
+                    {{ retrying() === d.id ? 'Reintentando...' : 'Reintentar envío' }}
+                  </button>
+                }
+                @if (canFix(d)) {
+                  <a [routerLink]="['corregir', d.id]" class="hover:underline">Corregir y reenviar</a>
+                }
+                @if (canCredit(d)) {
+                  <a [routerLink]="['notas-credito/nueva', d.id]" class="hover:underline">Nota de crédito</a>
+                }
+                @if (canReturn(d)) {
+                  <a [routerLink]="['retornos/nuevo', d.id]" class="hover:underline">Devolver</a>
+                }
+              </div>
+            }
+          </article>
+        }
+      </div>
+    }
   }
 
-  @if (detail(); as d) {
-    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" (click)="closeDetail()">
-      <div class="surface-card flex max-h-[85vh] w-full max-w-lg flex-col p-4"
-           role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
-        <div class="flex items-center justify-between gap-3">
-          <h2 class="text-base font-semibold text-text">{{ kindLabel(d) }} {{ d.number }}</h2>
-          <button type="button" (click)="closeDetail()" class="text-xs font-semibold text-primary hover:underline">Cerrar</button>
-        </div>
+  <!-- Paginación -->
+  @if (meta(); as m) {
+    <div class="rounded-2xl border border-border/70 bg-surface/50 px-4 py-3 text-xs text-body flex flex-col sm:flex-row items-center justify-between gap-3 shadow-xs">
+      <p class="text-text-subtle text-center sm:text-left">
+        Mostrando del <span class="font-semibold text-heading">{{ from() }}</span> al
+        <span class="font-semibold text-heading">{{ to() }}</span> de
+        <span class="font-semibold text-heading">{{ m.total }}</span> resultados
+      </p>
 
-        <div class="mt-3 overflow-y-auto border-t border-border pt-2 text-sm">
-          @for (l of d.lines; track l.id) {
-            <div class="flex justify-between gap-3 py-1">
-              <div class="min-w-0">
-                <p class="text-text">{{ +l.quantity }} × {{ l.description }}</p>
-                <p class="text-xs text-text-subtle">
-                  {{ l.mainCode }} · P. unit. {{ +l.unitPrice }}@if (+l.discount) { · Desc. {{ l.discount }} }
-                </p>
-              </div>
-              <span class="text-text">{{ l.lineTotal }}</span>
-            </div>
-          }
-        </div>
+      <div class="flex flex-wrap items-center justify-center gap-3.5">
+        <label class="flex items-center gap-2 text-text-subtle">
+          Filas
+          <select class="input-field w-auto py-1 px-2 text-xs" (change)="setLimit($any($event.target).value)" aria-label="Filas por página">
+            @for (l of limits; track l) {
+              <option [value]="l" [selected]="l === m.limit">{{ l }}</option>
+            }
+          </select>
+        </label>
 
-        <div class="mt-2 border-t border-border pt-2 text-right">
-          @if (d.subtotal !== null) {
-            <p class="text-xs text-body">Subtotal {{ d.subtotal }} · Descuento {{ d.discount }} · IVA {{ d.vat }}</p>
-          }
-          <p class="text-base font-semibold text-text">Total {{ d.total }}</p>
+        <div class="flex items-center gap-1">
+          <button type="button" (click)="goTo(1)" [disabled]="m.page <= 1"
+            class="flex h-8 w-8 items-center justify-center rounded-lg border border-border hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-30"
+            aria-label="Primera página">«</button>
+          <button type="button" (click)="goTo(m.page - 1)" [disabled]="m.page <= 1"
+            class="h-8 rounded-lg border border-border px-2.5 text-xs font-medium hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-30">Ant.</button>
+
+          <span class="px-1.5 text-text-subtle font-medium">Pág. {{ m.page }} / {{ m.totalPages || 1 }}</span>
+
+          <button type="button" (click)="goTo(m.page + 1)" [disabled]="m.page >= m.totalPages"
+            class="h-8 rounded-lg border border-border px-2.5 text-xs font-medium hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-30">Sig.</button>
+          <button type="button" (click)="goTo(m.totalPages)" [disabled]="m.page >= m.totalPages"
+            class="flex h-8 w-8 items-center justify-center rounded-lg border border-border hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-30"
+            aria-label="Última página">»</button>
         </div>
       </div>
     </div>
   }
+
+  <!-- Detalle (carga las líneas bajo demanda) -->
+  @if (detailLoading() || detail()) {
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" (click)="closeDetail()">
+      <div class="surface-card flex max-h-[85vh] w-full max-w-lg flex-col p-4"
+           role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+        <div class="flex items-center justify-between gap-3">
+          <h2 class="text-base font-semibold text-text">{{ detailTitle() }}</h2>
+          <button type="button" (click)="closeDetail()" class="text-xs font-semibold text-primary hover:underline">Cerrar</button>
+        </div>
+
+        @if (detailLoading()) {
+          <p class="py-6 text-center text-sm text-body">Cargando...</p>
+        } @else if (detail(); as d) {
+          <div class="mt-3 overflow-y-auto border-t border-border pt-2 text-sm">
+            @for (l of d.lines; track l.id) {
+              <div class="flex justify-between gap-3 py-1">
+                <div class="min-w-0">
+                  <p class="text-text">{{ +l.quantity }} × {{ l.description }}</p>
+                  <p class="text-xs text-text-subtle">
+                    {{ l.mainCode }} · P. unit. {{ +l.unitPrice }}@if (+l.discount) { · Desc. {{ l.discount }} }
+                  </p>
+                </div>
+                <span class="text-text">{{ l.lineTotal }}</span>
+              </div>
+            }
+          </div>
+
+          <div class="mt-2 border-t border-border pt-2 text-right">
+            @if (d.subtotal !== null) {
+              <p class="text-xs text-body">Subtotal {{ d.subtotal }} · Descuento {{ d.discount }} · IVA {{ d.vat }}</p>
+            }
+            <p class="text-base font-semibold text-text">Total {{ d.total }}</p>
+          </div>
+        }
+      </div>
+    </div>
+  }
+
   @if (pdfDoc(); as p) {
     <app-pdf-preview-dialog [documentId]="p.id" [number]="p.number" (closed)="pdfDoc.set(null)" />
   }

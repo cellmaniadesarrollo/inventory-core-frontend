@@ -25,7 +25,13 @@ export interface ProductModel {
 }
 
 
-
+export interface BranchStock {
+    branchId: string;
+    name: string;
+    onHand: number;
+    reserved: number;
+    available: number;
+}
 
 
 // ===== Creación =====
@@ -150,6 +156,7 @@ export interface ProductListItem {
     createdAt: string;
     usages: UsageOption[];
     stock: ProductStock;
+    stockByBranch: BranchStock[];
     lastLot: ProductLastLot | null;
 }
 export interface ListOption { value: string; label: string; }
@@ -236,6 +243,7 @@ export interface ProductDetail {
     images: ProductImageItem[];
     history: { items: AuditEntry[]; meta: PageMeta };
     stock: ProductDetailStock;
+    stockByBranch: BranchStock[];
     lots: ProductLot[];
     lotsTruncated: boolean;
     units: ProductUnits;
@@ -304,6 +312,7 @@ export interface ProductLot {
     createdAt: string;
     createdById: string | null;
     receipt: ProductLotReceipt | null;
+    branches: BranchStock[];
 }
 
 export interface ProductUnitItem {
@@ -311,6 +320,7 @@ export interface ProductUnitItem {
     status: string;
     lotCode: number;
     serials: string[];
+    branch: { id: string; name: string } | null;
     createdAt: string;
 }
 

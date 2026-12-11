@@ -1,15 +1,96 @@
-export type InvoiceStatus = 'BORRADOR' | 'FIRMADO' | 'RECIBIDO' | 'PPR' | 'AUT' | 'NAT' | 'DEVUELTO';
+export type DocKind = 'FACTURA' | 'NOTA_CREDITO' | 'NOTA_DEBITO' | 'RECIBO' | 'RETORNO';
+
+export type InvoiceStatus =
+  | 'BORRADOR'
+  | 'FIRMADO'
+  | 'RECIBIDO'
+  | 'PPR'
+  | 'AUT'
+  | 'NAT'
+  | 'DEVUELTO';
+
+export interface DocumentItem {
+  id: string;
+  kind: DocKind;
+  number: string;
+  statusCode: string;
+  issueDate: string;
+  createdAt: string;
+  buyerName: string;
+  buyerIdNumber: string | null;
+  buyerEmail: string | null;
+  total: string;
+  createdById: string | null;
+  createdByName: string | null;
+  branchId: string | null;
+  branchName: string | null;
+  reason: string | null;
+  refId: string | null; // NC/ND: factura modificada · RETORNO: recibo devuelto
+  refNumber: string | null;
+  errorMessage: string | null;
+  attempts: number | null;
+  authorizationNumber: string | null;
+  source: string;
+  sourceId: string | null;
+  linesCount: number;
+  itemsCount: number;
+}
+
+export interface DocumentListQuery {
+  page?: number;
+  limit?: number;
+  search?: string;
+  kinds?: DocKind[];
+  statusCode?: string;
+  source?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  branchId?: string;
+  createdById?: string;
+  sortBy?: 'issueDate' | 'createdAt' | 'sequence' | 'total' | 'buyerName' | 'statusCode';
+  sortDir?: 'ASC' | 'DESC';
+  includeFilters?: boolean;
+}
+
+export interface FilterOption {
+  value: string;
+  label: string;
+  count?: number;
+}
+
+export interface DocumentFilters {
+  kinds: (FilterOption & { value: DocKind })[];
+  statuses: FilterOption[];
+  sources: FilterOption[];
+  sortOptions: FilterOption[];
+  createdBy: { id: string; name: string }[];
+  branches: { id: string; name: string; count: number }[];
+  ranges: { dateMin: string | null; dateMax: string | null };
+}
+
+export interface DocumentListMeta {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface DocumentListResponse {
+  items: DocumentItem[];
+  meta: DocumentListMeta;
+  filters?: DocumentFilters;
+}
 
 export interface InvoiceLineRequest {
-  productId?: string;     // producto de inventario (vacío en línea manual)
+  productId?: string; // producto de inventario (vacío en línea manual)
   lotId?: string;
   unitId?: string;
   mainCode: string;
   description: string;
   quantity: number;
-  unitPrice: number;      // SIN IVA
+  unitPrice: number; // SIN IVA
   discount?: number;
-  vatRateCode: string;    // código de sri_vat_rates
+  vatRateCode: string; // código de sri_vat_rates
 }
 
 export interface InvoicePaymentRequest {
@@ -23,7 +104,7 @@ export interface CreateInvoiceRequest {
   clientRequestId: string;
   branchId: string;
   emissionPointId?: string; // opcional: si no se envía, el backend usa el punto por defecto
-  issueDate: string;      // YYYY-MM-DD
+  issueDate: string; // YYYY-MM-DD
   orderId?: string;
   buyerIdTypeCode: '04' | '05' | '06' | '07' | '08';
   buyerIdNumber: string;
@@ -40,20 +121,31 @@ export interface Invoice {
   id: string;
   series: string;
   sequence: string;
+  number: string; // 001-001-000000123
   accessKey: string | null;
   statusCode: InvoiceStatus;
+  environmentCode: string;
   issueDate: string;
   buyerName: string;
   buyerIdNumber: string;
+  buyerEmail: string | null;
   subtotal: string;
+  totalDiscount: string;
   vatValue: string;
   total: string;
   authorizationNumber: string | null;
   lastErrorMessage: string | null;
+  attempts: number;
   createdAt: string;
-  documentTypeCode?: string;            // NUEVO: '01' factura, '04' NC
-  reason?: string | null;               // NUEVO: motivo (NC)
-  modifiedDocumentId?: string | null;   // NUEVO: factura que modifica (NC)
+  createdByName: string | null;
+  documentTypeCode: string; // '01' factura, '04' NC, '05' ND, etc.
+  reason: string | null; // motivo (NC)
+  modifiedDocumentId: string | null; // factura que modifica (NC)
+  modifiedNumber?: string | null; // ver nota final
+  source: string; // 'DIRECT' | 'ORDERS' ...
+  sourceId: string | null;
+  linesCount: number;
+  itemsCount: number;
 }
 
 export interface DiscountOption {
@@ -81,8 +173,8 @@ export interface InvoiceDetailLine {
   discount: string;
   lineTotal: string;
   vatRateCode?: string;
-  creditedQuantity?: string;   // NUEVO: ya devuelto por NC
-  pendingQuantity?: string;    // NUEVO: pendiente de devolver
+  creditedQuantity?: string; // ya devuelto por NC
+  pendingQuantity?: string; // pendiente de devolver
 }
 
 export interface InvoiceDetail {
@@ -90,8 +182,8 @@ export interface InvoiceDetail {
   series: string;
   sequence: string;
   statusCode: string;
-  documentTypeCode?: string;   // NUEVO
-  issueDate?: string;          // NUEVO
+  documentTypeCode?: string;
+  issueDate?: string;
   buyerIdTypeCode: string | null;
   buyerIdNumber: string | null;
   buyerName: string;
@@ -124,7 +216,7 @@ export interface CorrectInvoiceRequest {
   lines?: CorrectLineRequest[];
 }
 
-// NUEVO: nota de crédito
+// Nota de crédito
 export interface CreditNoteLineRequest {
   sourceLineId: string;
   quantity: number;
@@ -133,16 +225,36 @@ export interface CreditNoteLineRequest {
 export interface CreateCreditNoteRequest {
   clientRequestId: string;
   modifiedDocumentId: string;
-  issueDate: string;           // YYYY-MM-DD
+  issueDate: string; // YYYY-MM-DD
   reason: string;
   lines: CreditNoteLineRequest[];
   returnStock?: boolean;
 }
 
-export interface CorrectInvoiceResponse { id: string; signed: boolean; }
-export interface InvoiceCreated extends Invoice { replayed: boolean; }
-export interface InvoiceListResponse { items: Invoice[]; }
-export interface VatRateOption { code: string; name: string; percentage: number; }
-export interface VatRateListResponse { items: VatRateOption[]; }
-export interface PaymentMethodOption { code: string; name: string; }
-export interface PaymentMethodListResponse { items: PaymentMethodOption[]; }
+export interface CorrectInvoiceResponse {
+  id: string;
+  signed: boolean;
+}
+
+export interface InvoiceCreated extends Invoice {
+  replayed: boolean;
+}
+
+export interface VatRateOption {
+  code: string;
+  name: string;
+  percentage: number;
+}
+
+export interface VatRateListResponse {
+  items: VatRateOption[];
+}
+
+export interface PaymentMethodOption {
+  code: string;
+  name: string;
+}
+
+export interface PaymentMethodListResponse {
+  items: PaymentMethodOption[];
+}

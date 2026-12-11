@@ -6,6 +6,7 @@ import { ThemeToggle } from '../../shared/components/theme-toggle/theme-toggle/t
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 import { NgTemplateOutlet } from '@angular/common';
+import { environment } from '../../../environments/environment';
 
 const COLLAPSED_KEY = 'inventario-sidebar-collapsed';
 
@@ -199,5 +200,14 @@ export class MainLayout {
     } catch {
       return false;
     }
+  }
+  readonly switching = signal(false);
+
+  goToOrdenes() {
+    if (this.switching()) return;
+    this.switching.set(true); // dispara la animación
+    setTimeout(() => {
+      window.location.href = environment.ordenesUrl + "/login"; // misma pestaña
+    }, 250);
   }
 }

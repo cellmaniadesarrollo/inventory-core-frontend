@@ -6,6 +6,7 @@ import { EMPTY, catchError, debounceTime, distinctUntilChanged, switchMap, tap }
 import { ProductFormDialog } from '../../components/product-form-dialog/product-form-dialog';
 import { ProductsService } from '../../services/products.service';
 import {
+  BranchStock,
   CreateProductResponse,
   ListFilters,
   ListOption,
@@ -358,5 +359,19 @@ export class ProductList {
         setTimeout(() => this.notice.set(null), 5000);
         this.query.update(q => ({ ...q })); // el stock cambió: recarga el listado
       });
+  }
+  // Texto plano para tooltip: "Matriz: 5 · Norte: 2"
+  branchSummary(list: BranchStock[]): string {
+    return list.map(b => `${b.name}: ${b.available}`).join(' · ');
+  }
+  // Venta + instalación. Si hay rango (min–max), la instalación se suma a ambos extremos
+  totalPriceRange(s: ProductStock, installation: string | null): string {
+    if (s.salePriceMin === null || s.salePriceMax === null) return '—';
+    const extra = Number(installation ?? 0) || 0;
+    const min = Number(s.salePriceMin) + extra;
+    const max = Number(s.salePriceMax) + extra;
+    return min === max
+      ? min.toFixed(2)
+      : `${min.toFixed(2)} – ${max.toFixed(2)}`;
   }
 }

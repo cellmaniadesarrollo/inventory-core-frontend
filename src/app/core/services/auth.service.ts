@@ -6,7 +6,11 @@ import { JwtPayload, LoginRequest, LoginResponse } from '../models/auth.model';
 import { environment } from '../../../environments/environment';
 import { ADMIN_GROUPS } from '../constants/groups';
 
-const TOKEN_KEY = 'token';
+// 👇 Deben ser IDÉNTICOS a los del TokenService del otro frontend
+const TOKEN_KEY = 'access_token';
+const REMEMBER_KEY = 'remember_me';
+const COOKIE_DOMAIN = '.tudominio.com';
+const REMEMBER_DAYS = 30;
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -18,12 +22,21 @@ export class AuthService {
     readonly token = this._token.asReadonly();
     readonly user = computed(() => this.decode(this._token()));
 
+    constructor() {
+        // Si el otro frontend hace login/logout, esta app se entera
+        // al volver a la pestaña o cada cierto tiempo.
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) this.syncFromCookie();
+        });
+        window.addEventListener('focus', () => this.syncFromCookie());
+        setInterval(() => this.syncFromCookie(), 5000);
+    }
+
     login(data: LoginRequest) {
         return this.http
             .post<LoginResponse>(`${environment.apiUrl}/auth/login`, data)
             .pipe(
                 tap(res => {
-                    console.log('login response:', res); // quitar luego
                     if (!res?.token) throw new Error('La respuesta no contiene token');
                     this.saveToken(res.token, !!data.remember);
                 }),
@@ -37,8 +50,13 @@ export class AuthService {
     }
 
     logout() {
-        localStorage.removeItem(TOKEN_KEY);
-        sessionStorage.removeItem(TOKEN_KEY);
+        this.deleteCookie(TOKEN_KEY);
+        this.deleteCookie(REMEMBER_KEY);
+
+        // Limpieza de restos del sistema anterior
+        localStorage.removeItem('token');
+        sessionStorage.removeItem('token');
+
         this._token.set(null);
         this.router.navigate(['/login']);
     }
@@ -53,16 +71,70 @@ export class AuthService {
 
     readonly isAdmin = computed(() => this.hasAnyGroup(ADMIN_GROUPS));
 
-    // "Recordarme" => localStorage (dura lo que dure el JWT); si no => sessionStorage
+    // "Recordarme" => cookie persistente; si no => cookie de sesión
     private saveToken(token: string, remember: boolean) {
-        localStorage.removeItem(TOKEN_KEY);
-        sessionStorage.removeItem(TOKEN_KEY);
-        (remember ? localStorage : sessionStorage).setItem(TOKEN_KEY, token);
+        const days = remember ? REMEMBER_DAYS : undefined;
+        this.setCookie(TOKEN_KEY, token, days);
+        this.setCookie(REMEMBER_KEY, remember ? 'true' : 'false', days);
         this._token.set(token);
     }
 
     private readToken(): string | null {
-        return localStorage.getItem(TOKEN_KEY) ?? sessionStorage.getItem(TOKEN_KEY);
+        return this.getCookie(TOKEN_KEY);
+    }
+
+    /** Re-lee la cookie y actualiza el signal solo si cambió. */
+    private syncFromCookie() {
+        const current = this.getCookie(TOKEN_KEY);
+        if (current === this._token()) return;
+
+        this._token.set(current);
+
+        // Si el otro frontend cerró sesión, mandamos al login
+        if (!current && !this.router.url.startsWith('/login')) {
+            this.router.navigate(['/login']);
+        }
+    }
+
+    // ============================================
+    // HELPERS DE COOKIES
+    // ============================================
+
+    private isLocalhost(): boolean {
+        const host = window.location.hostname;
+        return host === 'localhost' || host === '127.0.0.1';
+    }
+
+    private setCookie(name: string, value: string, days?: number) {
+        let cookie = `${name}=${encodeURIComponent(value)}; Path=/; SameSite=Lax`;
+
+        if (days) {
+            const expires = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+            cookie += `; Expires=${expires.toUTCString()}`;
+        }
+
+        if (!this.isLocalhost()) {
+            cookie += `; Domain=${COOKIE_DOMAIN}; Secure`;
+        }
+
+        document.cookie = cookie;
+    }
+
+    private getCookie(name: string): string | null {
+        const match = document.cookie
+            .split('; ')
+            .find(row => row.startsWith(`${name}=`));
+        return match ? decodeURIComponent(match.split('=').slice(1).join('=')) : null;
+    }
+
+    private deleteCookie(name: string) {
+        let cookie = `${name}=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax`;
+
+        if (!this.isLocalhost()) {
+            cookie += `; Domain=${COOKIE_DOMAIN}; Secure`;
+        }
+
+        document.cookie = cookie;
     }
 
     private decode(token: string | null): JwtPayload | null {
