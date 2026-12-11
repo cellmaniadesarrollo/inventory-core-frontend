@@ -224,6 +224,20 @@
           <p class="text-[11px] text-text-subtle">
             {{ trackingLabel(p.trackingMode) }} · Mín: {{ p.minStock }}
           </p>
+          @if (p.stockByBranch.length) {
+          <div class="border-t border-border/40 pt-1.5 space-y-1">
+            <span class="text-[10px] font-medium text-text-subtle uppercase">Por sucursal</span>
+            @for (b of p.stockByBranch; track b.branchId) {
+            <div class="flex items-center justify-between gap-2 text-[11px]">
+              <span class="truncate text-heading font-medium">{{ b.name }}</span>
+              <span class="shrink-0 tabular-nums text-text-subtle">
+                <span class="font-semibold text-heading">{{ b.available }}</span> disp.
+                · Ex: {{ b.onHand }} · Res: {{ b.reserved }}
+              </span>
+            </div>
+            }
+          </div>
+          }
         </div>
 
         @if (p.brands.length || p.models.length) {
@@ -250,8 +264,11 @@
           <div>
             <span class="text-[10px] text-text-subtle uppercase block">Precio de venta</span>
             <span class="font-extrabold text-emerald-700 dark:text-emerald-300 text-base tabular-nums">
-              {{ salePriceRange(p.stock) }}
+              {{ totalPriceRange(p.stock, p.installationPrice) }}
             </span>
+            @if (p.installationPrice !== null) {
+            <span class="block text-[10px] text-text-subtle">Venta: {{ salePriceRange(p.stock) }}</span>
+            }
             <span class="block text-[10px] text-text-subtle">Base sugerido: {{ price(p.basePrice) }}</span>
             @if (p.installationPrice !== null) {
             <span class="block text-[10px] text-text-subtle">Instalación: {{ price(p.installationPrice) }}</span>
@@ -363,7 +380,7 @@
           <!-- BLOQUE DERECHO: Stock, Precio y Botones de Acción -->
           <div class="flex items-center gap-3 shrink-0 border-l border-border/60 pl-4">
             <!-- Stock Card mini -->
-            <div class="rounded-xl border border-border/50 bg-surface/80 p-2.5 text-xs space-y-1 min-w-[140px]">
+            <div class="rounded-xl border border-border/50 bg-surface/80 p-2.5 text-xs space-y-1 min-w-[160px]">
               <div class="flex items-center justify-between gap-2">
                 <span class="rounded-full px-2 py-0.5 text-[10px] font-semibold" [class]="stockClass(p.stock.status)">
                   {{ stockLabel(p.stock.status) }}
@@ -376,13 +393,30 @@
                 <span>Exist: {{ p.stock.onHand }}</span>
                 <span>Res: {{ p.stock.reserved }}</span>
               </div>
+              @if (p.stockByBranch.length) {
+              <div class="flex flex-wrap gap-1 border-t border-border/40 pt-1.5"
+                [attr.title]="branchSummary(p.stockByBranch)">
+                @for (b of p.stockByBranch.slice(0, 3); track b.branchId) {
+                <span class="inline-flex items-center gap-1 rounded-md bg-surface-hover px-1.5 py-0.5 text-[10px] text-text-subtle">
+                  <span class="max-w-[60px] truncate">{{ b.name }}</span>
+                  <span class="font-semibold text-heading tabular-nums">{{ b.available }}</span>
+                </span>
+                }
+                @if (p.stockByBranch.length > 3) {
+                <span class="rounded-md px-1 py-0.5 text-[10px] text-text-subtle">+{{ p.stockByBranch.length - 3 }}</span>
+                }
+              </div>
+              }
             </div>
 
             <!-- Precio Card mini -->
             <div class="rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-2.5 text-xs min-w-[120px]">
               <span class="block font-extrabold text-emerald-700 dark:text-emerald-300 text-sm tabular-nums">
-                {{ salePriceRange(p.stock) }}
+                {{ totalPriceRange(p.stock, p.installationPrice) }}
               </span>
+              @if (p.installationPrice !== null) {
+              <span class="block text-[10px] text-text-subtle">Venta: {{ salePriceRange(p.stock) }}</span>
+              }
               <span class="block text-[10px] text-text-subtle">Base: {{ price(p.basePrice) }}</span>
               @if (p.installationPrice !== null) {
               <span class="block text-[10px] text-text-subtle">Instal.: {{ price(p.installationPrice) }}</span>

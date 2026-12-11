@@ -1,137 +1,57 @@
 import { RouterLink } from '@angular/router';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
-import { catchError, forkJoin, of, switchMap, tap } from 'rxjs';
+import { FormBuilder, FormControl, ReactiveFormsModule } from '@angular/forms';
+import { catchError, debounceTime, distinctUntilChanged, merge, of, switchMap, tap } from 'rxjs';
 import { InvoicesService } from '../../services/invoice.service';
 import { SalesService } from '../../services/sales.service';
-import { InvoiceDetailLine, InvoiceStatus } from '../../types/invoice.type';
+import {
+  DocKind, DocumentFilters, DocumentItem, DocumentListQuery, DocumentListResponse,
+} from '../../types/invoice.type';
 import { RealtimeService } from '../../../../core/services/realtime.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import { MANAGEMENT_GROUPS } from '../../../../core/constants/groups';
 import { PdfPreviewDialog } from '../../components/pdf-preview-dialog/pdf-preview-dialog';
+import { DateRangePicker } from '../../../../shared/components/date-range-picker/date-range-picker';
 
-type DocKind = 'FACTURA' | 'RECIBO' | 'NOTA_CREDITO' | 'NOTA_DEBITO' | 'RETORNO';
-
-interface DocItem {
-  id: string;
-  kind: DocKind;
-  number: string;
-  buyerName: string;
-  buyerIdNumber: string;
-  issueDate: string;
-  createdAt: string;
-  createdByName: string | null;
-  total: string;
-  statusCode: string;
-  errorMessage: string | null;
-  buyerEmail: string | null;
-  subtotal: string | null;
-  discount: string | null;
-  vat: string | null;
-  lines: InvoiceDetailLine[];
-  reason: string | null;
-  modifiedDocumentId: string | null;
-  relatedReceiptId: string | null;
-}
+const DEFAULT_QUERY: DocumentListQuery = { page: 1, limit: 20, sortBy: 'createdAt', sortDir: 'DESC' };
 
 const KIND_LABEL: Record<DocKind, string> = {
-  FACTURA: 'Factura',
-  RECIBO: 'Recibo',
-  NOTA_CREDITO: 'Nota de crédito',
-  NOTA_DEBITO: 'Nota de débito',
-  RETORNO: 'Retorno',
+  FACTURA: 'Factura', NOTA_CREDITO: 'Nota de crédito', NOTA_DEBITO: 'Nota de débito',
+  RECIBO: 'Recibo', RETORNO: 'Retorno',
 };
 
-const KIND_PLURAL: Record<DocKind, string> = {
-  FACTURA: 'Facturas',
-  RECIBO: 'Recibos',
-  NOTA_CREDITO: 'Notas de crédito',
-  NOTA_DEBITO: 'Notas de débito',
-  RETORNO: 'Retornos',
+const STATUS_LABEL: Record<string, string> = {
+  BORRADOR: 'Borrador', FIRMADO: 'Firmada', RECIBIDO: 'Recibida', PPR: 'En proceso',
+  AUT: 'Autorizada', NAT: 'No autorizada', DEVUELTO: 'Devuelta',
+  EMITIDO: 'Emitido', ANULADO: 'Anulado',
 };
 
-/** Código SRI de comprobante → tipo de documento. */
-const SRI_KIND: Record<string, DocKind> = { '01': 'FACTURA', '04': 'NOTA_CREDITO', '05': 'NOTA_DEBITO' };
-
-const STATUS_LABEL: Record<InvoiceStatus, string> = {
-  BORRADOR: 'Borrador',
-  FIRMADO: 'Firmada',
-  RECIBIDO: 'Recibida',
-  PPR: 'En proceso',
-  AUT: 'Autorizada',
-  NAT: 'No autorizada',
-  DEVUELTO: 'Devuelta',
-};
-
-const STATUS_CLASS: Record<InvoiceStatus, string> = {
+const GREEN = 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
+const RED = 'bg-red-500/10 text-red-700 dark:text-red-300';
+const STATUS_CLASS: Record<string, string> = {
   BORRADOR: 'bg-surface-hover text-text-muted',
   FIRMADO: 'bg-primary-soft text-primary',
   RECIBIDO: 'bg-primary-soft text-primary',
   PPR: 'bg-amber-500/10 text-amber-700 dark:text-amber-300',
-  AUT: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
-  NAT: 'bg-red-500/10 text-red-700 dark:text-red-300',
-  DEVUELTO: 'bg-red-500/10 text-red-700 dark:text-red-300',
+  AUT: GREEN, NAT: RED, DEVUELTO: RED, EMITIDO: GREEN, ANULADO: RED,
 };
 
-/** Estados propios de los recibos. */
-const RECEIPT_STATUS_LABEL: Record<string, string> = { EMITIDO: 'Emitido', ANULADO: 'Anulado' };
-const RECEIPT_STATUS_CLASS: Record<string, string> = {
-  EMITIDO: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
-  ANULADO: 'bg-red-500/10 text-red-700 dark:text-red-300',
-};
+const FILTER_KEYS = ['search', 'kinds', 'statusCode', 'source', 'dateFrom', 'dateTo', 'branchId', 'createdById'] as const;
 
-const isReceipt = (k: DocKind) => k === 'RECIBO' || k === 'RETORNO';
-
-/** Mismo mapeo para la carga HTTP y para el evento en vivo. */
-const toInvoiceItem = (d: any): DocItem => ({
-  id: d.id,
-  kind: SRI_KIND[d.documentTypeCode] ?? 'FACTURA',
-  number: `${d.series.slice(0, 3)}-${d.series.slice(3)}-${d.sequence}`,
-  buyerName: d.buyerName,
-  buyerIdNumber: d.buyerIdNumber ?? '',
-  issueDate: d.issueDate,
-  createdAt: String(d.createdAt),
-  // Nombre de campo ASUMIDO: confirmar con el backend.
-  createdByName: d.createdByName ?? null,
-  total: d.total,
-  statusCode: d.statusCode,
-  errorMessage: d.lastErrorMessage ?? null,
-  buyerEmail: d.buyerEmail ?? null,
-  subtotal: d.subtotal ?? null,
-  discount: d.totalDiscount ?? null,
-  vat: d.vatValue ?? null,
-  lines: d.lines ?? [],
-  reason: d.reason ?? null,
-  modifiedDocumentId: d.modifiedDocumentId ?? null,
-  relatedReceiptId: null,
-});
-
-const toReceiptItem = (d: any): DocItem => ({
-  id: d.id,
-  kind: d.kind === 'RETORNO' ? 'RETORNO' : 'RECIBO',
-  number: d.number,
-  buyerName: d.buyerName,
-  buyerIdNumber: d.buyerIdNumber ?? '',
-  issueDate: d.issueDate,
-  createdAt: String(d.createdAt),
-  // Nombre de campo ASUMIDO: confirmar con el backend.
-  createdByName: d.createdByName ?? null,
-  total: d.total,
-  statusCode: d.statusCode,
-  errorMessage: null,
-  buyerEmail: null,
-  subtotal: d.subtotal ?? null,
-  discount: d.totalDiscount ?? null,
-  vat: d.vatValue ?? null,
-  lines: d.lines ?? [],
-  reason: null,
-  modifiedDocumentId: null,
-  relatedReceiptId: d.relatedReceiptId ?? null,
-});
+/** Forma común del modal, venga de factura o de recibo. */
+interface DetailView {
+  title: string;
+  lines: { id: string; mainCode: string; description: string; quantity: string; unitPrice: string; discount: string; lineTotal: string }[];
+  subtotal: string | null;
+  discount: string | null;
+  vat: string | null;
+  total: string;
+}
 
 @Component({
   selector: 'app-invoice-list',
-  imports: [RouterLink, PdfPreviewDialog],
+  imports: [RouterLink, ReactiveFormsModule, PdfPreviewDialog, DateRangePicker],
   templateUrl: './invoice-list.html',
   styleUrl: './invoice-list.css',
   host: { '(document:keydown.escape)': 'closeDetail()' },
@@ -141,47 +61,212 @@ export class InvoiceList {
   private readonly sales = inject(SalesService);
   private readonly realtime = inject(RealtimeService);
   private readonly auth = inject(AuthService);
+  private readonly fb = inject(FormBuilder);
+  private wasConnected = false;
+
   readonly isAdmin = this.auth.isAdmin;
   readonly canManage = computed(() => this.auth.hasAnyGroup(MANAGEMENT_GROUPS));
-  private readonly detailKey = signal<string | null>(null);
-  /** Se deriva de la lista para que el modal se actualice con el tiempo real. */
-  readonly detail = computed(
-    () => this.all().find((d) => d.kind + d.id === this.detailKey()) ?? null,
-  );
+  readonly limits = [10, 20, 50, 100];
+
+  // ── Estado ──
+  readonly query = signal<DocumentListQuery>({ ...DEFAULT_QUERY });
+  readonly result = signal<DocumentListResponse | null>(null);
+  readonly filters = signal<DocumentFilters | null>(null);
+  readonly loading = signal(true);
+  readonly error = signal<string | null>(null);
+
+  readonly items = computed(() => this.result()?.items ?? []);
+  readonly meta = computed(() => this.result()?.meta ?? null);
+  readonly from = computed(() => {
+    const m = this.meta();
+    return !m || m.total === 0 ? 0 : (m.page - 1) * m.limit + 1;
+  });
+  readonly to = computed(() => {
+    const m = this.meta();
+    return m ? Math.min(m.page * m.limit, m.total) : 0;
+  });
+
+  // ── Controles ──
+  readonly search = new FormControl('', { nonNullable: true });
+  readonly searchText = signal('');
+  readonly form = this.fb.group({
+    statusCode: [''], source: [''], createdById: [''], branchId: [''],
+    range: [null as { dateFrom: string; dateTo: string } | null],
+  });
+
+  readonly sortOptions = computed(() => this.filters()?.sortOptions ?? []);
+
+  /** Chips de tipo (selección múltiple). Los que están vacíos se ocultan, salvo que estén activos. */
+  readonly kindChips = computed(() => {
+    const sel = this.query().kinds ?? [];
+    return (this.filters()?.kinds ?? []).filter((k) => (k.count ?? 0) > 0 || sel.includes(k.value));
+  });
+  readonly selectedKinds = computed(() => this.query().kinds ?? []);
+
+  /** Selects con datos del backend. */
+  readonly fields = computed(() => {
+    const f = this.filters();
+    if (!f) return [];
+    return [
+      {
+        key: 'statusCode', label: 'Estado', empty: 'Todos',
+        options: f.statuses.filter((s) => (s.count ?? 0) > 0)
+          .map((o) => ({ id: o.value, name: `${o.label} (${o.count})` }))
+      },
+      {
+        key: 'source', label: 'Origen', empty: 'Todos',
+        options: f.sources.map((o) => ({ id: o.value, name: o.label }))
+      },
+      {
+        key: 'createdById', label: 'Emitido por', empty: 'Todos',
+        options: f.createdBy.map((o) => ({ id: o.id, name: o.name }))
+      },
+      {
+        key: 'branchId', label: 'Sucursal', empty: 'Todas',
+        options: f.branches.map((o) => ({ id: o.id, name: o.name }))
+      },
+    ];
+  });
+
+  readonly hasActive = computed(() => {
+    const q = this.query() as Record<string, unknown>;
+    return FILTER_KEYS.some((k) => (Array.isArray(q[k]) ? (q[k] as unknown[]).length > 0 : !!q[k]));
+  });
+
+  // ── Detalle / acciones ──
+  readonly detail = signal<DetailView | null>(null);
+  readonly detailLoading = signal(false);
+  readonly detailTitle = signal('');
   readonly retrying = signal<string | null>(null);
   readonly retryError = signal<string | null>(null);
   readonly printing = signal<string | null>(null);
   readonly printMsg = signal<{ ok: boolean; text: string } | null>(null);
+  readonly pdfDoc = signal<DocumentItem | null>(null);
 
-  readonly all = signal<DocItem[]>([]);
-  readonly loading = signal(true);
-  readonly error = signal<string | null>(null);
-  readonly filter = signal<DocKind | 'ALL'>('ALL');
-  private readonly reloadTick = signal(0);
-  private wasConnected = false;
-  readonly pdfDoc = signal<DocItem | null>(null);
+  constructor() {
+    // Carga reactiva: cada cambio de query cancela la petición anterior.
+    toObservable(this.query)
+      .pipe(
+        tap(() => this.loading.set(true)),
+        switchMap((q) =>
+          this.api.list({ ...q, includeFilters: !this.filters() }).pipe(
+            catchError(() => {
+              this.error.set('No se pudieron cargar los documentos.');
+              return of(null);
+            }),
+          ),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe((res) => {
+        this.loading.set(false);
+        if (!res) return;
+        this.error.set(null);
+        this.result.set(res);
+        if (res.filters) this.filters.set(res.filters);
+      });
 
-  readonly items = computed(() => {
-    const f = this.filter();
-    return f === 'ALL' ? this.all() : this.all().filter((d) => d.kind === f);
-  });
+    this.search.valueChanges
+      .pipe(debounceTime(350), distinctUntilChanged(), takeUntilDestroyed())
+      .subscribe((v) => {
+        this.searchText.set(v);
+        this.patch({ search: v.trim() || undefined });
+      });
 
-  /** "Todos" + solo los tipos que tienen documentos. */
-  readonly chips = computed(() => {
-    const counts = new Map<DocKind, number>();
-    for (const d of this.all()) counts.set(d.kind, (counts.get(d.kind) ?? 0) + 1);
-    return [
-      { key: 'ALL' as const, label: 'Todos', count: this.all().length },
-      ...[...counts].map(([key, count]) => ({ key, label: KIND_PLURAL[key], count })),
-    ];
-  });
+    this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe((v) => {
+      const { range, ...rest } = v;
+      const clean: Record<string, string | undefined> = {};
+      for (const [k, val] of Object.entries(rest)) clean[k] = (val as string) || undefined;
+      clean['dateFrom'] = range?.dateFrom || undefined;
+      clean['dateTo'] = range?.dateTo || undefined;
+      this.patch(clean as Partial<DocumentListQuery>);
+    });
 
-  canRetry(d: DocItem) {
-    return (d.kind === 'FACTURA' || d.kind === 'NOTA_CREDITO')
-      && ['BORRADOR', 'FIRMADO', 'RECIBIDO', 'PPR'].includes(d.statusCode);
+    // Tiempo real: facturas y recibos. Con debounce para no recargar por cada evento.
+    merge(this.realtime.on<any>('invoice.updated'), this.realtime.on<any>('receipt.updated'))
+      .pipe(debounceTime(400), takeUntilDestroyed())
+      .subscribe(() => this.reload());
+
+    effect(() => {
+      const up = this.realtime.connected();
+      if (up && this.wasConnected) untracked(() => this.reload());
+      if (up) this.wasConnected = true;
+    });
   }
 
-  retry(d: DocItem) {
+  // ── Query helpers ──
+  private patch(p: Partial<DocumentListQuery>, resetPage = true) {
+    this.query.update((q) => ({ ...q, ...p, ...(resetPage ? { page: 1 } : {}) }));
+  }
+
+  reload() { this.query.update((q) => ({ ...q })); }
+  clearSearch() { this.search.setValue(''); }
+
+  clear() {
+    this.search.setValue('', { emitEvent: false });
+    this.searchText.set('');
+    this.form.reset({}, { emitEvent: false });
+    this.query.update((q) => ({ ...DEFAULT_QUERY, limit: q.limit }));
+  }
+
+  toggleKind(k: DocKind) {
+    const cur = this.selectedKinds();
+    const next = cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k];
+    this.patch({ kinds: next.length ? next : undefined });
+  }
+
+  clearKinds() { this.patch({ kinds: undefined }); }
+  setSortBy(v: string) { this.patch({ sortBy: v as DocumentListQuery['sortBy'] }); }
+  toggleDir() { this.patch({ sortDir: this.query().sortDir === 'ASC' ? 'DESC' : 'ASC' }, false); }
+  setLimit(v: string) { this.patch({ limit: Number(v) }); }
+  goTo(page: number) {
+    const m = this.meta();
+    if (!m || page < 1 || page > m.totalPages) return;
+    this.patch({ page }, false);
+  }
+
+  // ── Presentación ──
+  isReceipt(d: DocumentItem) { return d.kind === 'RECIBO' || d.kind === 'RETORNO'; }
+  kindLabel(d: DocumentItem) { return KIND_LABEL[d.kind] ?? 'Documento'; }
+  kindClass(d: DocumentItem) {
+    return this.isReceipt(d)
+      ? 'bg-sky-500/10 text-sky-700 dark:text-sky-300'
+      : 'bg-violet-500/10 text-violet-700 dark:text-violet-300';
+  }
+  statusLabel(d: DocumentItem) { return STATUS_LABEL[d.statusCode] ?? d.statusCode; }
+  statusClass(d: DocumentItem) { return STATUS_CLASS[d.statusCode] ?? STATUS_CLASS['BORRADOR']; }
+  sourceLabel(d: DocumentItem) {
+    return this.filters()?.sources.find((s) => s.value === d.source)?.label ?? d.source;
+  }
+
+  date(iso: string): string {
+    const [y, m, d] = iso.slice(0, 10).split('-');
+    return `${d}/${m}/${y}`;
+  }
+
+  time(value: string): string {
+    const t = new Date(value);
+    return isNaN(t.getTime())
+      ? '' : t.toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit', hour12: false });
+  }
+
+  // ── Permisos ──
+  private isSriSigned(d: DocumentItem) { return d.kind === 'FACTURA' || d.kind === 'NOTA_CREDITO'; }
+  canRetry(d: DocumentItem) {
+    return this.isSriSigned(d) && ['BORRADOR', 'FIRMADO', 'RECIBIDO', 'PPR'].includes(d.statusCode);
+  }
+  canPrint(d: DocumentItem) {
+    return (d.kind === 'FACTURA' && d.statusCode === 'AUT') || (d.kind === 'RECIBO' && d.statusCode === 'EMITIDO');
+  }
+  canPdf(d: DocumentItem) { return d.kind === 'FACTURA' && d.statusCode === 'AUT'; }
+  canFix(d: DocumentItem) {
+    return this.isAdmin() && d.kind === 'FACTURA' && ['DEVUELTO', 'NAT'].includes(d.statusCode);
+  }
+  canCredit(d: DocumentItem) { return this.isAdmin() && d.kind === 'FACTURA' && d.statusCode === 'AUT'; }
+  canReturn(d: DocumentItem) { return this.canManage() && d.kind === 'RECIBO' && d.statusCode === 'EMITIDO'; }
+
+  // ── Acciones ──
+  retry(d: DocumentItem) {
     if (this.retrying()) return;
     this.retrying.set(d.id);
     this.retryError.set(null);
@@ -196,12 +281,7 @@ export class InvoiceList {
     });
   }
 
-  canPrint(d: DocItem) {
-    return (d.kind === 'FACTURA' && d.statusCode === 'AUT')
-        || (d.kind === 'RECIBO' && d.statusCode === 'EMITIDO');
-  }
-  
-  print(d: DocItem) {
+  print(d: DocumentItem) {
     if (this.printing()) return;
     this.printing.set(d.id);
     this.printMsg.set(null);
@@ -215,146 +295,47 @@ export class InvoiceList {
       error: (e) => {
         this.printing.set(null);
         const msg = e?.error?.message;
-        this.printMsg.set({
-          ok: false,
-          text: Array.isArray(msg) ? msg.join(' ') : (msg ?? 'No se pudo imprimir.'),
-        });
+        this.printMsg.set({ ok: false, text: Array.isArray(msg) ? msg.join(' ') : (msg ?? 'No se pudo imprimir.') });
       },
     });
   }
 
-  constructor() {
-    toObservable(this.reloadTick)
-      .pipe(
-        tap(() => this.loading.set(true)),
-        switchMap(() => {
-          let failed = 0;
-          const onFail = () => {
-            failed++;
-            return of({ items: [] as any[] });
-          };
-          return forkJoin([
-            this.api.list().pipe(catchError(onFail)),
-            this.sales.listReceipts().pipe(catchError(onFail)),
-          ]).pipe(tap(() => this.setError(failed)));
-        }),
-        takeUntilDestroyed(),
-      )
-      .subscribe(([inv, rec]) => {
-        const fromInvoices = (inv.items ?? []).map(toInvoiceItem);
-        const fromReceipts = (rec.items ?? []).map(toReceiptItem);
-        this.all.set(
-          [...fromInvoices, ...fromReceipts].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-        );
-        this.loading.set(false);
+  openDetail(d: DocumentItem) {
+    const title = `${this.kindLabel(d)} ${d.number}`;
+    this.detailTitle.set(title);
+    this.detail.set(null);
+    this.detailLoading.set(true);
+
+    const fail = () => {
+      this.detailLoading.set(false);
+      this.detailTitle.set('');
+      this.error.set('No se pudo cargar el detalle.');
+    };
+
+    if (this.isReceipt(d)) {
+      // Supuesto: SalesService.getReceipt(id) → GET sales/receipts/:id
+      this.sales.getReceipt(d.id).subscribe({
+        next: (r) => {
+          this.detail.set({
+            title, lines: r.lines, subtotal: null, discount: null, vat: null, total: r.total,
+          });
+          this.detailLoading.set(false);
+        },
+        error: fail,
       });
-
-    // ── Tiempo real ──
-    this.realtime
-      .on<any>('invoice.updated')
-      .pipe(takeUntilDestroyed())
-      .subscribe((d) => this.upsert(toInvoiceItem(d)));
-
-    this.realtime
-      .on<any>('receipt.updated')
-      .pipe(takeUntilDestroyed())
-      .subscribe((d) => this.upsert(toReceiptItem(d)));
-
-    // Al reconectar, recarga para recuperar lo que pasó mientras estuvo caído.
-    effect(() => {
-      const up = this.realtime.connected();
-      if (up && this.wasConnected) untracked(() => this.reload());
-      if (up) this.wasConnected = true;
-    });
+    } else {
+      this.api.get(d.id).subscribe({
+        next: (r) => {
+          this.detail.set({
+            title, lines: r.lines, subtotal: r.subtotal, discount: r.totalDiscount, vat: r.vatValue, total: r.total,
+          });
+          this.detailLoading.set(false);
+        },
+        error: fail,
+      });
+    }
   }
 
-  /** Reemplaza la fila si existe (mismo kind + id) o la agrega arriba. */
-  private upsert(item: DocItem) {
-    this.all.update((list) => {
-      const i = list.findIndex((x) => x.kind === item.kind && x.id === item.id);
-      const next = i >= 0 ? list.map((x, j) => (j === i ? item : x)) : [...list, item];
-      return next.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    });
-  }
-
-  private setError(failed: number) {
-    this.error.set(
-      failed === 0
-        ? null
-        : failed === 2
-          ? 'No se pudieron cargar los documentos.'
-          : 'Algunos documentos no se pudieron cargar.',
-    );
-  }
-
-  reload() {
-    this.reloadTick.update((n) => n + 1);
-  }
-
-  kindLabel(d: DocItem): string {
-    return KIND_LABEL[d.kind];
-  }
-
-  kindClass(d: DocItem): string {
-    return isReceipt(d.kind)
-      ? 'bg-sky-500/10 text-sky-700 dark:text-sky-300'
-      : 'bg-violet-500/10 text-violet-700 dark:text-violet-300';
-  }
-
-  statusLabel(d: DocItem): string {
-    if (isReceipt(d.kind)) return RECEIPT_STATUS_LABEL[d.statusCode] ?? d.statusCode;
-    return STATUS_LABEL[d.statusCode as InvoiceStatus] ?? d.statusCode;
-  }
-
-  statusClass(d: DocItem): string {
-    if (isReceipt(d.kind)) return RECEIPT_STATUS_CLASS[d.statusCode] ?? STATUS_CLASS.BORRADOR;
-    return STATUS_CLASS[d.statusCode as InvoiceStatus] ?? STATUS_CLASS.BORRADOR;
-  }
-
-  /** AAAA-MM-DD → DD/MM/AAAA, cortando el string (sin pasar por Date). */
-  date(iso: string): string {
-    const [y, m, d] = iso.slice(0, 10).split('-');
-    return `${d}/${m}/${y}`;
-  }
-
-  /** Hora local de creación (HH:mm); vacío si no se puede interpretar. */
-  time(value: string): string {
-    const t = new Date(value);
-    return isNaN(t.getTime())
-      ? ''
-      : t.toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit', hour12: false });
-  }
-
-  openDetail(d: DocItem) {
-    this.detailKey.set(d.kind + d.id);
-  }
-
-  closeDetail() {
-    this.detailKey.set(null);
-  }
-
-  canFix(d: DocItem) {
-    return this.isAdmin() && d.kind === 'FACTURA' && ['DEVUELTO', 'NAT'].includes(d.statusCode);
-  }
-
-  canCredit(d: DocItem) {
-    return this.isAdmin() && d.kind === 'FACTURA' && d.statusCode === 'AUT';
-  }
-
-  /** Número de la factura modificada, si está en la lista cargada. */
-  modifiedNumber(d: DocItem): string | null {
-    return this.all().find((x) => x.id === d.modifiedDocumentId)?.number ?? null;
-  }
-
-  canReturn(d: DocItem) {
-    return this.canManage() && d.kind === 'RECIBO' && d.statusCode === 'EMITIDO';
-  }
-
-  relatedNumber(d: DocItem): string | null {
-    return this.all().find((x) => x.id === d.relatedReceiptId)?.number ?? null;
-  }
-
-  canPdf(d: DocItem) {
-    return d.kind === 'FACTURA' && d.statusCode === 'AUT';
-  }
+  closeDetail() { this.detail.set(null); this.detailLoading.set(false); this.detailTitle.set(''); }
+  dismissError() { this.error.set(null); }
 }
