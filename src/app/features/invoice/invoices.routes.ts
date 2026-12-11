@@ -1,7 +1,7 @@
 import { Routes } from '@angular/router';
 import { adminGuard } from '../../core/guards/admin.guard';
 import { roleGuard } from '../../core/guards/role.guard';
-import { MANAGEMENT_GROUPS } from '../../core/constants/groups';
+import { ACCESS, MANAGEMENT_GROUPS } from '../../core/constants/groups';
 
 export const INVOICES_ROUTES: Routes = [
   { path: '', loadComponent: () => import('./page/invoice-list/invoice-list').then((m) => m.InvoiceList) },
@@ -9,7 +9,7 @@ export const INVOICES_ROUTES: Routes = [
   {
     path: 'servicios',
     canActivate: [roleGuard],
-    data: { roles: MANAGEMENT_GROUPS },
+    data: { roles: ACCESS.invoices },
     loadComponent: () => import('./page/service-catalog/service-catalog').then((m) => m.ServiceCatalog),
   },
   {
