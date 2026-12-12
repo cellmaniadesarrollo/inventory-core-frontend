@@ -282,9 +282,10 @@
         }
 
         @if ((p.specs ?? []).length) {
-        <div class="flex flex-wrap gap-1">
+        <div class="flex flex-wrap gap-1.5">
           @for (s of (p.specs ?? []); track s.id) {
-          <span class="rounded-full bg-surface-hover px-2 py-0.5 text-[10px] font-medium text-heading ring-1 ring-border/60">
+          <span
+            class="rounded-full bg-indigo-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-indigo-700 ring-1 ring-indigo-500/30 dark:text-indigo-300">
             {{ specLabel(s) }}
           </span>
           }
@@ -407,14 +408,17 @@
                 }
 
                 @if ((p.specs ?? []).length) {
-                <div class="flex items-center gap-1 flex-wrap">
+                <div class="flex items-center gap-1.5 flex-wrap">
                   @for (s of (p.specs ?? []).slice(0, 4); track s.id) {
-                  <span class="rounded-full bg-surface-hover px-2 py-0.5 text-[10px] font-medium text-heading ring-1 ring-border/60">
+                  <span
+                    class="rounded-full bg-indigo-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-indigo-700 ring-1 ring-indigo-500/30 dark:text-indigo-300">
                     {{ specLabel(s) }}
                   </span>
                   }
                   @if ((p.specs ?? []).length > 4) {
-                  <span class="text-[10px] text-text-subtle" [attr.title]="allSpecs(p.specs ?? [])">+{{ (p.specs ?? []).length - 4 }}</span>
+                  <span
+                    class="rounded-full bg-indigo-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-600 dark:text-indigo-300"
+                    [attr.title]="allSpecs(p.specs ?? [])">+{{ (p.specs ?? []).length - 4 }}</span>
                   }
                 </div>
                 }

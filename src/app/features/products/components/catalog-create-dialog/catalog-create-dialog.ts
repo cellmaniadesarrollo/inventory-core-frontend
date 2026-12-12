@@ -25,18 +25,16 @@ const FIELDS: Record<CatalogKey, Field[]> = {
     { key: 'name', label: 'Nombre', type: 'text', required: true, max: 100 },
     { key: 'hex', label: 'Color', type: 'color', required: false },
   ],
+
+  names: [{ key: 'name', label: 'Nombre', type: 'text', required: true, max: 255 }],
   qualities: [
-    { key: 'code', label: 'Código (ej. OEM)', type: 'text', required: true, upper: true, max: 30, pattern: /^[A-Z0-9_]{2,30}$/ },
     { key: 'name', label: 'Nombre', type: 'text', required: true, max: 100 },
   ],
-  names: [{ key: 'name', label: 'Nombre', type: 'text', required: true, max: 255 }],
   usages: [
-    { key: 'code', label: 'Código (ej. SELLABLE)', type: 'text', required: true, upper: true, max: 50, pattern: /^[A-Z0-9_]{2,50}$/ },
     { key: 'name', label: 'Nombre', type: 'text', required: true, max: 100 },
     { key: 'area', label: 'Área', type: 'select', required: true },
   ],
   specs: [
-    { key: 'code', label: 'Código (ej. RAM)', type: 'text', required: true, upper: true, max: 30, pattern: /^[A-Z0-9_]{2,30}$/ },
     { key: 'name', label: 'Nombre (ej. Memoria RAM)', type: 'text', required: true, max: 100 },
     { key: 'unit', label: 'Unidad (ej. GB, opcional)', type: 'text', required: false, max: 20 },
   ],
@@ -115,5 +113,11 @@ export class CatalogCreateDialog {
   }
 
   close() { this.dialogRef.close(); }
+
+  upperCase(key: string) {
+    const c = this.form.controls[key];
+    const v = c.value.toUpperCase();
+    if (v !== c.value) c.setValue(v);
+  }
 }
 

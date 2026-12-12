@@ -281,9 +281,11 @@ export class ProductList {
     if (!s.value) return s.name;
     return `${s.name}: ${s.value}${s.unit ? ' ' + s.unit : ''}`;
   }
+
   allSpecs(list: { name: string; value: string | null; unit: string | null }[]): string {
     return list.map(s => this.specLabel(s)).join(', ');
   }
+
   // ===== Stock =====
   stockLabel(s: StockStatus): string {
     return s === 'OUT' ? 'Sin stock' : s === 'LOW' ? 'Stock bajo' : 'Con stock';
@@ -340,13 +342,13 @@ export class ProductList {
   }
 
   private readonly USAGE_CLASSES: Record<string, string> = {
-    SELLABLE: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
-    REPAIR_PART: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
-    CUSTOMIZABLE: 'bg-violet-500/15 text-violet-700 dark:text-violet-300',
+    SELLABLE: 'bg-sky-500/15 text-sky-700 ring-1 ring-sky-500/30 dark:text-sky-300',
+    REPAIR_PART: 'bg-amber-500/15 text-amber-700 ring-1 ring-amber-500/30 dark:text-amber-300',
+    CUSTOMIZABLE: 'bg-fuchsia-500/15 text-fuchsia-700 ring-1 ring-fuchsia-500/30 dark:text-fuchsia-300',
   };
 
   usageClass(code: string): string {
-    return this.USAGE_CLASSES[code] ?? 'bg-slate-500/15 text-slate-700 dark:text-slate-300';
+    return this.USAGE_CLASSES[code] ?? 'bg-cyan-500/15 text-cyan-700 ring-1 ring-cyan-500/30 dark:text-cyan-300';
   }
 
   openDetail(id: string) {
@@ -373,6 +375,7 @@ export class ProductList {
       autoFocus: false,
     });
   }
+
   openMovement(p: { id: string; name: string; sku: string; trackingMode: string }) {
     const data: StockVoucherFormDialogData = {
       product: { id: p.id, name: p.name, sku: p.sku, trackingMode: p.trackingMode },
@@ -392,10 +395,12 @@ export class ProductList {
         this.query.update(q => ({ ...q })); // el stock cambió: recarga el listado
       });
   }
+
   // Texto plano para tooltip: "Matriz: 5 · Norte: 2"
   branchSummary(list: BranchStock[]): string {
     return list.map(b => `${b.name}: ${b.available}`).join(' · ');
   }
+
   // Venta + instalación. Si hay rango (min–max), la instalación se suma a ambos extremos
   totalPriceRange(s: ProductStock, installation: string | null): string {
     if (s.salePriceMin === null || s.salePriceMax === null) return '—';
