@@ -83,6 +83,90 @@
             />
           </div>
 
+          <!-- Modelos compatibles (debajo de color y calidad) -->
+          <div class="space-y-2 sm:col-span-2">
+            <div class="flex items-baseline justify-between">
+              <h3 class="text-sm font-medium text-heading">Modelos compatibles</h3>
+              @if (isDevice()) {
+                <span class="text-xs text-text-subtle">Solo un modelo</span>
+              }
+            </div>
+
+            <div class="grid gap-3 sm:grid-cols-[12rem_1fr]">
+              <!-- Marca: select con buscador -->
+              <app-search-select
+                [options]="data()!.brands"
+                placeholder="Marca..."
+                [clearable]="true"
+                [formControl]="brandControl"
+              />
+
+              <!-- Combobox: chips + input en la misma caja -->
+              <div
+                #box
+                cdkOverlayOrigin
+                #origin="cdkOverlayOrigin"
+                (click)="focusSearch()"
+                class="input-field flex min-h-11 cursor-text flex-wrap items-center gap-1.5 px-3 py-1.5 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20"
+                [class.opacity-60]="brandId() === null"
+              >
+                @for (m of selected(); track m.id) {
+                  <span
+                    class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1"
+                    [class]="m.color.chip"
+                    [attr.title]="m.brandName"
+                  >
+                    {{ m.name }}
+                    <button
+                      type="button"
+                      class="cursor-pointer leading-none opacity-70 hover:opacity-100"
+                      [attr.aria-label]="'Quitar ' + m.name"
+                      (click)="removeModel(m.id); $event.stopPropagation()"
+                    >
+                      ×
+                    </button>
+                  </span>
+                }
+
+                <input
+                  #searchInput
+                  type="text"
+                  [formControl]="search"
+                  [readonly]="brandId() === null"
+                  autocomplete="off"
+                  role="combobox"
+                  aria-autocomplete="list"
+                  aria-controls="model-listbox"
+                  [attr.aria-expanded]="open()"
+                  [attr.aria-activedescendant]="
+                    activeIndex() >= 0 && models()[activeIndex()] ? 'model-opt-' + models()[activeIndex()].id : null
+                  "
+                  [placeholder]="
+                    brandId() === null
+                      ? 'Primero elige una marca'
+                      : selected().length
+                        ? 'Añadir otro modelo...'
+                        : 'Buscar modelo...'
+                  "
+                  class="min-w-32 flex-1 bg-transparent py-1 text-sm outline-hidden placeholder:text-text-subtle/70"
+                  (focus)="openPanel()"
+                  (input)="openPanel()"
+                  (keydown)="onKeydown($event)"
+                />
+
+                @if (loadingModels()) {
+                  <svg class="h-4 w-4 animate-spin text-text-subtle" viewBox="0 0 24 24" fill="none">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
+                    <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
+                  </svg>
+                }
+              </div>
+            </div>
+          </div>
+          
+<div class="sm:col-span-2">
+  <app-spec-picker [catalog]="data()!.specs" [(selected)]="specs" />
+</div>
           <!-- Fila 3: código de barras + seguimiento -->
           <div>
             <label for="upc" class="mb-1.5 block text-sm font-medium text-heading">Código de barras (UPC)</label>
@@ -175,87 +259,6 @@
           <div class="sm:col-span-2">
             <label for="desc" class="mb-1.5 block text-sm font-medium text-heading">Descripción</label>
             <textarea id="desc" rows="2" formControlName="description" class="input-field"></textarea>
-          </div>
-        </div>
-
-        <!-- Modelos compatibles -->
-        <div class="space-y-2">
-          <div class="flex items-baseline justify-between">
-            <h3 class="text-sm font-medium text-heading">Modelos compatibles</h3>
-            @if (isDevice()) {
-              <span class="text-xs text-text-subtle">Solo un modelo</span>
-            }
-          </div>
-
-          <div class="grid gap-3 sm:grid-cols-[12rem_1fr]">
-            <!-- Marca: select con buscador -->
-            <app-search-select
-              [options]="data()!.brands"
-              placeholder="Marca..."
-              [clearable]="true"
-              [formControl]="brandControl"
-            />
-
-            <!-- Combobox: chips + input en la misma caja -->
-            <div
-              #box
-              cdkOverlayOrigin
-              #origin="cdkOverlayOrigin"
-              (click)="focusSearch()"
-              class="input-field flex min-h-11 cursor-text flex-wrap items-center gap-1.5 px-3 py-1.5 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20"
-              [class.opacity-60]="brandId() === null"
-            >
-              @for (m of selected(); track m.id) {
-                <span
-                  class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1"
-                  [class]="m.color.chip"
-                  [attr.title]="m.brandName"
-                >
-                  {{ m.name }}
-                  <button
-                    type="button"
-                    class="cursor-pointer leading-none opacity-70 hover:opacity-100"
-                    [attr.aria-label]="'Quitar ' + m.name"
-                    (click)="removeModel(m.id); $event.stopPropagation()"
-                  >
-                    ×
-                  </button>
-                </span>
-              }
-
-              <input
-                #searchInput
-                type="text"
-                [formControl]="search"
-                [readonly]="brandId() === null"
-                autocomplete="off"
-                role="combobox"
-                aria-autocomplete="list"
-                aria-controls="model-listbox"
-                [attr.aria-expanded]="open()"
-                [attr.aria-activedescendant]="
-                  activeIndex() >= 0 && models()[activeIndex()] ? 'model-opt-' + models()[activeIndex()].id : null
-                "
-                [placeholder]="
-                  brandId() === null
-                    ? 'Primero elige una marca'
-                    : selected().length
-                      ? 'Añadir otro modelo...'
-                      : 'Buscar modelo...'
-                "
-                class="min-w-32 flex-1 bg-transparent py-1 text-sm outline-hidden placeholder:text-text-subtle/70"
-                (focus)="openPanel()"
-                (input)="openPanel()"
-                (keydown)="onKeydown($event)"
-              />
-
-              @if (loadingModels()) {
-                <svg class="h-4 w-4 animate-spin text-text-subtle" viewBox="0 0 24 24" fill="none">
-                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-                  <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
-                </svg>
-              }
-            </div>
           </div>
         </div>
 
