@@ -194,6 +194,8 @@ export interface ListFilters {
     qualities: { id: string; name: string }[];
     usages: { id: string; code: string; name: string; area: string }[];
     sortOptions: ListOption[];
+    specs: { id: string; code: string; name: string; unit: string | null }[];
+    specValues: { specId: string; value: string }[];
 }
 
 export interface PageMeta {

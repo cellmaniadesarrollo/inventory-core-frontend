@@ -103,6 +103,28 @@
           </select>
         </div>
         }
+
+        <div>
+          <label for="f-spec" class="mb-1 block text-[11px] font-medium text-text-subtle uppercase tracking-wider">Especificación</label>
+          <select id="f-spec" formControlName="specDefinitionId" class="input-field text-xs py-2">
+            <option value="">Todas</option>
+            @for (o of specOptions(); track o.id) {
+            <option [value]="o.id">{{ o.name }}</option>
+            }
+          </select>
+        </div>
+
+        @if (form.controls.specDefinitionId.value) {
+        <div>
+          <label for="f-spec-value" class="mb-1 block text-[11px] font-medium text-text-subtle uppercase tracking-wider">Valor</label>
+          <select id="f-spec-value" formControlName="specValue" class="input-field text-xs py-2">
+            <option value="">Cualquiera</option>
+            @for (o of specValueOptions(); track o.id) {
+            <option [value]="o.id">{{ o.name }}</option>
+            }
+          </select>
+        </div>
+        }
       </form>
 
       <div class="col-span-2 sm:col-span-1">
@@ -259,6 +281,16 @@
         </div>
         }
 
+        @if ((p.specs ?? []).length) {
+        <div class="flex flex-wrap gap-1">
+          @for (s of (p.specs ?? []); track s.id) {
+          <span class="rounded-full bg-surface-hover px-2 py-0.5 text-[10px] font-medium text-heading ring-1 ring-border/60">
+            {{ specLabel(s) }}
+          </span>
+          }
+        </div>
+        }
+
         <!-- Pie: Precio + Acciones -->
         <div class="flex items-center justify-between border-t border-border/40 pt-2.5">
           <div>
@@ -333,7 +365,7 @@
                 </span>
               </div>
 
-              <!-- Fila de metadatos secundarios (Tipo, Color, Compatibilidad, Usos) -->
+              <!-- Fila de metadatos secundarios (Tipo, Color, Compatibilidad, Usos, Especificaciones) -->
               <div class="flex items-center flex-wrap gap-x-4 gap-y-1 text-xs text-text-subtle">
                 <div class="flex items-center gap-1">
                   <span class="font-medium text-heading">{{ p.type.name }}</span>
@@ -370,6 +402,19 @@
                   <span class="rounded-full px-2 py-0.5 text-[10px] font-medium" [class]="usageClass(u.code)">
                     {{ u.name }}
                   </span>
+                  }
+                </div>
+                }
+
+                @if ((p.specs ?? []).length) {
+                <div class="flex items-center gap-1 flex-wrap">
+                  @for (s of (p.specs ?? []).slice(0, 4); track s.id) {
+                  <span class="rounded-full bg-surface-hover px-2 py-0.5 text-[10px] font-medium text-heading ring-1 ring-border/60">
+                    {{ specLabel(s) }}
+                  </span>
+                  }
+                  @if ((p.specs ?? []).length > 4) {
+                  <span class="text-[10px] text-text-subtle" [attr.title]="allSpecs(p.specs ?? [])">+{{ (p.specs ?? []).length - 4 }}</span>
                   }
                 </div>
                 }

@@ -90,9 +90,12 @@ export class ProductList {
     qualityId: [''],
     trackingMode: [''],
     stockStatus: [''],
+    specDefinitionId: [''],
+    specValue: [''],
   });
 
   readonly searchText = toSignal(this.search.valueChanges, { initialValue: '' });
+  private readonly specDefId = toSignal(this.form.controls.specDefinitionId.valueChanges, { initialValue: '' });
 
   // ===== Derivados =====
   readonly items = computed(() => this.result()?.items ?? []);
@@ -107,9 +110,21 @@ export class ProductList {
   });
   readonly activeCount = computed(() => {
     const q = this.query();
-    return FILTER_KEYS.filter(k => !!q[k]).length;
+    return FILTER_KEYS.filter(k => !!q[k]).length + (q.specDefinitionId ? 1 : 0);
   });
   readonly hasActive = computed(() => this.activeCount() > 0 || !!this.query().search);
+
+  readonly specOptions = computed(() =>
+    ((this.listFilters() as any)?.specs ?? []).map((s: { id: string; name: string }) => ({ id: s.id, name: s.name })),
+  );
+
+  readonly specValueOptions = computed(() => {
+    const id = this.specDefId();
+    if (!id) return [];
+    return (((this.listFilters() as any)?.specValues ?? []) as { specId: string; value: string }[])
+      .filter(v => v.specId === id)
+      .map(v => ({ id: v.value, name: v.value }));
+  });
 
   readonly fields = computed<FilterField[]>(() => {
     const f = this.filters();
@@ -168,6 +183,11 @@ export class ProductList {
         this.loading.set(false);
       });
 
+    // Limpia specValue antes de que form.valueChanges dispare applyFilters
+    this.form.controls.specDefinitionId.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.form.controls.specValue.setValue('', { emitEvent: false }));
+
     // Los selects aplican al instante; la búsqueda con debounce de 300 ms
     this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.applyFilters());
     this.search.valueChanges
@@ -186,6 +206,10 @@ export class ProductList {
       if (search) next.search = search;
       for (const key of FILTER_KEYS) {
         if (v[key]) next[key] = v[key];
+      }
+      if (v.specDefinitionId) {
+        next.specDefinitionId = v.specDefinitionId;
+        if (v.specValue) next.specValue = v.specValue;
       }
       return JSON.stringify(next) === JSON.stringify(q) ? q : next;
     });
@@ -253,6 +277,13 @@ export class ProductList {
     return TRACKING_LABELS[id] ?? id;
   }
 
+  specLabel(s: { name: string; value: string | null; unit: string | null }): string {
+    if (!s.value) return s.name;
+    return `${s.name}: ${s.value}${s.unit ? ' ' + s.unit : ''}`;
+  }
+  allSpecs(list: { name: string; value: string | null; unit: string | null }[]): string {
+    return list.map(s => this.specLabel(s)).join(', ');
+  }
   // ===== Stock =====
   stockLabel(s: StockStatus): string {
     return s === 'OUT' ? 'Sin stock' : s === 'LOW' ? 'Stock bajo' : 'Con stock';
