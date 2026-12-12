@@ -159,7 +159,7 @@ export class ReceiptFormDialog {
   // ===== Crear proveedor / producto desde el buscador =====
   createSupplier() {
     this.dialog
-      .open<Supplier>(SupplierFormDialog, { width: '40rem', maxWidth: '95vw', autoFocus: 'first-tabbable' })
+      .open<Supplier>(SupplierFormDialog, { width: '40rem', maxWidth: '95vw', autoFocus: 'first-tabbable', disableClose: true, })
       .closed.subscribe(s => { if (s) this.form.controls.supplier.setValue(s); });
   }
 
@@ -169,6 +169,7 @@ export class ReceiptFormDialog {
         width: '48rem',
         maxWidth: '95vw',
         autoFocus: 'first-tabbable',
+        disableClose: true,
       })
       .closed.subscribe(created => {
         if (!created) return;

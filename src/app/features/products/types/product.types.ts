@@ -25,6 +25,24 @@ export interface ProductModel {
     name: string;
 }
 
+export interface SpecOption extends CatalogItem {
+    code: string;
+    unit: string | null;
+}
+
+/** Especificación con valor, tal como la devuelven listado y detalle. */
+export interface ProductSpecItem {
+    id: string;
+    code: string;
+    name: string;
+    unit: string | null;
+    value: string | null; // null = la tiene, sin valor (NFC, 5G)
+}
+
+export interface ProductSpecInput {
+    specDefinitionId: string;
+    value: string | null;
+}
 
 export interface BranchStock {
     branchId: string;
@@ -33,7 +51,6 @@ export interface BranchStock {
     reserved: number;
     available: number;
 }
-
 
 // ===== Creación =====
 export interface NewDataResponse {
@@ -44,6 +61,7 @@ export interface NewDataResponse {
     brands: Brand[];
     kinds: CatalogItem[];
     usages: UsageOption[];
+    specs: SpecOption[];
 }
 
 export interface CreateProductRequest {
@@ -66,6 +84,7 @@ export interface CreateProductRequest {
     warrantyDays?: number;
     modelIds?: number[];
     usageIds: string[];
+    specs?: ProductSpecInput[];
 }
 
 export interface CreateProductResponse {
@@ -105,6 +124,8 @@ export interface ProductListQuery {
     brandId?: string;
     modelId?: string;
     usageId?: string;
+    specDefinitionId?: string;
+    specValue?: string;
     trackingMode?: string;
     stockStatus?: string;       // nuevo: OUT | LOW | OK
     status?: string;
@@ -112,6 +133,7 @@ export interface ProductListQuery {
     sortDir: SortDir;
     includeFilters?: boolean;   // nuevo: solo en la primera carga
 }
+
 export interface ProductStock {
     onHand: number;
     reserved: number;
@@ -156,10 +178,12 @@ export interface ProductListItem {
     imageUrl: string | null; // URL firmada que caduca: no guardarla
     createdAt: string;
     usages: UsageOption[];
+    specs: ProductSpecItem[];
     stock: ProductStock;
     stockByBranch: BranchStock[];
     lastLot: ProductLastLot | null;
 }
+
 export interface ListOption { value: string; label: string; }
 
 export interface ListFilters {
@@ -170,6 +194,8 @@ export interface ListFilters {
     qualities: { id: string; name: string }[];
     usages: { id: string; code: string; name: string; area: string }[];
     sortOptions: ListOption[];
+    specs: { id: string; code: string; name: string; unit: string | null }[];
+    specValues: { specId: string; value: string }[];
 }
 
 export interface PageMeta {
@@ -231,6 +257,7 @@ export interface ProductDetail {
     brands: Brand[];
     models: (ProductModel & { brandId: number; brandName: string })[];
     usages: UsageOption[];
+    specs: ProductSpecItem[];
     minStock: number;
     warrantyDays: number;
     basePrice: string;
@@ -265,6 +292,7 @@ export interface UpdateProductRequest {
     warrantyDays?: number;
     modelIds?: number[];
     usageIds?: string[];
+    specs?: ProductSpecInput[];
     installationPrice?: number | null;   // no enviar = conserva, null = quita, 0 = gratis
     priceIncludesTax?: boolean;
     billableInSales?: boolean;
@@ -274,12 +302,11 @@ export interface HistoryPage {
     items: AuditEntry[];
     meta: PageMeta;
 }
+
 export interface CompatModel extends ProductModel {
     brandId: number;
     brandName: string;
 }
-
-
 
 export interface ProductDetailStock extends ProductStock {
     avgUnitCost: string | null;

@@ -35,7 +35,7 @@ export class ProductsService {
         const fd = new FormData();
         for (const [key, value] of Object.entries(body)) {
             if (value === undefined || value === null || value === '') continue;
-            fd.append(key, key === 'modelIds' ? JSON.stringify(value) : String(value));
+            fd.append(key, key === 'modelIds' || key === 'specs' ? JSON.stringify(value) : String(value));
         }
         for (const f of files) fd.append('images', f, f.name);
         return this.http.post<CreateProductResponse>(`${this.base}/products`, fd);
