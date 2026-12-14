@@ -1,0 +1,123 @@
+<div class="surface-card flex max-h-[90dvh] w-[min(94vw,40rem)] flex-col shadow-2xl">
+  <div class="shrink-0 border-b border-border px-6 py-4">
+    <h2 class="text-lg font-bold text-heading">Nuevo modelo</h2>
+    <p class="text-xs text-text-subtle">Marca: <span class="font-semibold text-heading">{{ data.brandName }}</span></p>
+  </div>
+
+  <form [formGroup]="form" (ngSubmit)="submit()" class="flex min-h-0 flex-1 flex-col">
+    <div class="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+      @if (error()) {
+        <div class="rounded-xl border border-red-300/60 bg-red-500/10 px-4 py-3 text-sm text-red-600 dark:text-red-400" role="alert">
+          {{ error() }}
+        </div>
+      }
+
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label for="mm-name" class="mb-1.5 block text-sm font-medium text-heading">Nombre *</label>
+          <input id="mm-name" formControlName="name" class="input-field" autocomplete="off" placeholder="ej. ThinkPad E14 Gen 5" />
+          @if (form.controls.name.touched && form.controls.name.invalid) {
+            <p class="mt-1 text-xs text-red-500">Mínimo 2 caracteres</p>
+          }
+        </div>
+
+        <div>
+          <label for="mm-cat" class="mb-1.5 block text-sm font-medium text-heading">Tipo de equipo *</label>
+          <select id="mm-cat" formControlName="category" class="input-field">
+            <option value="">Selecciona...</option>
+            @for (c of categories; track c.value) {
+              <option [value]="c.value">{{ c.label }}</option>
+            }
+          </select>
+          @if (form.controls.category.touched && form.controls.category.invalid) {
+            <p class="mt-1 text-xs text-red-500">Selecciona un tipo</p>
+          }
+        </div>
+      </div>
+
+      <!-- Códigos técnicos -->
+      <div>
+        <label for="mm-codes" class="mb-1.5 block text-sm font-medium text-heading">Códigos técnicos / SKU de fabricante</label>
+        <div class="input-field flex min-h-11 flex-wrap items-center gap-1.5 px-3 py-1.5 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20">
+          @for (c of codes(); track c) {
+            <span class="inline-flex items-center gap-1 rounded-full bg-teal-500/15 px-2.5 py-0.5 text-xs font-medium text-teal-700 dark:text-teal-300">
+              {{ c }}
+              <button type="button" class="cursor-pointer leading-none opacity-70 hover:opacity-100"
+                [attr.aria-label]="'Quitar ' + c" (click)="removeCode(c)">×</button>
+            </span>
+          }
+          <input id="mm-codes" [formControl]="codeInput" (keydown)="onCodeKey($event)" (blur)="addCode()"
+            class="min-w-32 flex-1 bg-transparent py-1 text-sm outline-hidden placeholder:text-text-subtle/70"
+            placeholder="Escribe y presiona Enter" autocomplete="off" />
+        </div>
+      </div>
+
+      <div>
+        <label for="mm-img" class="mb-1.5 block text-sm font-medium text-heading">URL de imagen</label>
+        <input id="mm-img" formControlName="imgUrl" class="input-field" placeholder="https://..." autocomplete="off" />
+      </div>
+
+      <div>
+        <label for="mm-desc" class="mb-1.5 block text-sm font-medium text-heading">Descripción</label>
+        <textarea id="mm-desc" rows="2" formControlName="description" class="input-field"></textarea>
+      </div>
+
+      <!-- Especificaciones -->
+      <div class="space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-medium text-heading">Especificaciones</h3>
+          <div class="flex gap-3 text-xs">
+            @if (showTemplate()) {
+              <button type="button" class="cursor-pointer font-semibold text-primary hover:underline" (click)="applyTemplate()">
+                Cargar plantilla de laptop
+              </button>
+            }
+            <button type="button" class="cursor-pointer font-semibold text-primary hover:underline" (click)="addGroup()">
+              + Grupo
+            </button>
+          </div>
+        </div>
+
+        <div formArrayName="groups" class="space-y-3">
+          @for (g of groups.controls; track g; let gi = $index) {
+            <div [formGroupName]="gi" class="rounded-xl border border-border p-3">
+              <div class="mb-2 flex items-center gap-2">
+                <input formControlName="category" class="input-field !min-h-9 flex-1 font-medium"
+                  placeholder="Grupo (ej. Pantalla)" autocomplete="off" />
+                <button type="button" class="cursor-pointer rounded p-1 text-text-subtle hover:bg-red-500/10 hover:text-red-500"
+                  [attr.aria-label]="'Quitar grupo'" (click)="removeGroup(gi)">×</button>
+              </div>
+
+              <div formArrayName="items" class="space-y-2">
+                @for (it of itemsOf(gi).controls; track it; let ii = $index) {
+                  <div [formGroupName]="ii" class="grid grid-cols-[1fr_1.5fr_auto] items-center gap-2">
+                    <input formControlName="key" class="input-field !min-h-9 text-sm" placeholder="Campo" autocomplete="off" />
+                    <input formControlName="value" class="input-field !min-h-9 text-sm" placeholder="Valor" autocomplete="off" />
+                    <button type="button" class="cursor-pointer rounded p-1 text-text-subtle hover:bg-red-500/10 hover:text-red-500"
+                      aria-label="Quitar campo" (click)="removeItem(gi, ii)">×</button>
+                  </div>
+                }
+              </div>
+
+              <button type="button" class="mt-2 cursor-pointer text-xs font-semibold text-primary hover:underline" (click)="addItem(gi)">
+                + Campo
+              </button>
+            </div>
+          } @empty {
+            <p class="text-sm text-text-subtle">Opcional. Los campos sin valor no se guardan.</p>
+          }
+        </div>
+      </div>
+    </div>
+
+    <div class="flex shrink-0 justify-end gap-3 border-t border-border px-6 py-4">
+      <button type="button" (click)="close()"
+        class="cursor-pointer rounded-xl border border-border px-5 py-2.5 text-sm font-semibold text-body hover:bg-surface-hover hover:text-heading">
+        Cancelar
+      </button>
+      <button type="submit" class="btn-primary" [disabled]="saving()">
+        {{ saving() ? 'Guardando...' : 'Crear modelo' }}
+      </button>
+    </div>
+  </form>
+</div>
