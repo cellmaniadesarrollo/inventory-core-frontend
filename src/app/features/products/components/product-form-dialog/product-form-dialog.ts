@@ -1,10 +1,31 @@
-import { DialogRef } from '@angular/cdk/dialog';
+import { DialogRef, Dialog } from '@angular/cdk/dialog';
 import { CdkConnectedOverlay, CdkOverlayOrigin, ConnectedPosition } from '@angular/cdk/overlay';
 import { CdkScrollable } from '@angular/cdk/scrolling';
-import { Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  computed,
+  effect,
+  inject,
+  linkedSignal,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Subscription, debounceTime, distinctUntilChanged } from 'rxjs';
+import {
+  Subscription,
+  catchError,
+  debounceTime,
+  distinctUntilChanged,
+  filter,
+  map,
+  of,
+  switchMap,
+  take,
+  timer,
+} from 'rxjs';
 import { ProductsService } from '../../services/products.service';
 import {
   CreateProductRequest,
@@ -13,6 +34,16 @@ import {
   ProductModel,
   TrackingMode,
 } from '../../types/product.types';
+import { AuthService } from '../../../../core/services/auth.service';
+import { ACCESS } from '../../../../core/constants/groups';
+import { ManualCatalogService } from '../../services/manual-catalog.service';
+import { CreateManualBrandResponse } from '../../types/manual-catalog.types';
+import { ManualBrandDialog } from '../manual-brand-dialog/manual-brand-dialog';
+import {
+  ManualModelDialog,
+  ManualModelDialogData,
+  ManualModelResult,
+} from '../manual-model-dialog/manual-model-dialog';
 
 import { ImageUpload } from '../../../../shared/components/image-upload/image-upload';
 import { PRODUCT_HELP } from '../product-help';
@@ -46,7 +77,7 @@ export interface SelectedModel extends ProductModel {
 @Component({
   imports: [
     ReactiveFormsModule, CdkOverlayOrigin, CdkConnectedOverlay, CdkScrollable,
-    ImageUpload, FieldLabel, CatalogField, SearchSelect, SpecPicker
+    ImageUpload, FieldLabel, CatalogField, SearchSelect, SpecPicker,
   ],
   selector: 'app-product-form-dialog',
   styleUrl: './product-form-dialog.css',
@@ -56,6 +87,10 @@ export class ProductFormDialog {
   private readonly fb = inject(FormBuilder);
   private readonly service = inject(ProductsService);
   private readonly dialogRef = inject(DialogRef<CreateProductResponse>);
+  private readonly cdkDialog = inject(Dialog);
+  private readonly auth = inject(AuthService);
+  private readonly manual = inject(ManualCatalogService);
+  private readonly destroyRef = inject(DestroyRef);
 
   // ===== Estado general =====
   readonly data = signal<NewDataResponse | null>(null);
@@ -64,6 +99,18 @@ export class ProductFormDialog {
   readonly error = signal<string | null>(null);
   readonly help = PRODUCT_HELP;
   readonly specs = signal<SelectedSpec[]>([]);
+
+  readonly canManageCatalog = computed(() => {
+    const groups = this.auth.user()?.groups ?? [];
+    return ACCESS.catalogs.some(g => groups.includes(g));
+  });
+
+  // Copia local de marcas: permite agregar una recién creada sin recargar new-data
+  readonly brands = linkedSignal(() => this.data()?.brands ?? []);
+
+  // Estado de sincronización del modelo recién creado
+  readonly syncNote = signal<{ text: string; pending: boolean } | null>(null);
+  private pollSub?: Subscription;
 
   // ===== Formulario =====
   readonly form = this.fb.nonNullable.group({
@@ -95,7 +142,7 @@ export class ProductFormDialog {
   readonly brandControl = new FormControl<string | number | null>(null);
   readonly brandId = signal<number | null>(null);
   readonly brandName = computed(
-    () => this.data()?.brands.find(b => b.id === this.brandId())?.name ?? '',
+    () => this.brands().find(b => b.id === this.brandId())?.name ?? '',
   );
   readonly brandColor = signal<BrandColor>(BRAND_COLORS[0]);
   private readonly brandColors = new Map<number, BrandColor>();
@@ -179,6 +226,73 @@ export class ProductFormDialog {
     });
   }
 
+  // ===== Crear marca / modelo (catálogo manual) =====
+  createBrand() {
+    if (!this.canManageCatalog()) return;
+    const ref = this.cdkDialog.open<CreateManualBrandResponse>(ManualBrandDialog);
+    ref.closed.subscribe(res => {
+      if (!res) return;
+      const b = res.brand;
+      this.brands.update(l =>
+        (l.some(x => x.id === b.id) ? l : [...l, { id: b.id, name: b.name }])
+          .sort((a, c) => a.name.localeCompare(c.name)),
+      );
+      this.brandControl.setValue(b.id); // dispara onBrandChange
+    });
+  }
+
+  createModel() {
+    const brandId = this.brandId();
+    if (!this.canManageCatalog() || brandId === null) return;
+    const ref = this.cdkDialog.open<ManualModelResult>(ManualModelDialog, {
+      data: { brandId, brandName: this.brandName() } satisfies ManualModelDialogData,
+    });
+    ref.closed.subscribe(res => {
+      if (res) this.waitForModel(brandId, res.name);
+    });
+  }
+
+  // Espera a que inventario reciba el modelo (llega por Kafka) y lo selecciona
+  private waitForModel(brandId: number, name: string) {
+    this.pollSub?.unsubscribe();
+    this.syncNote.set({ text: `Sincronizando «${name}» con inventario…`, pending: true });
+
+    const norm = (s: string) =>
+      s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+    const target = norm(name);
+    let found = false;
+
+    this.pollSub = timer(0, 2000).pipe(
+      take(15), // ~30 s
+      switchMap(() =>
+        this.service.getModels(brandId, name).pipe(catchError(() => of([] as ProductModel[]))),
+      ),
+      map(list => list.find(m => norm(m.name) === target)),
+      filter((m): m is ProductModel => !!m),
+      take(1),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe({
+      next: m => {
+        found = true;
+        // Si el usuario cambió de marca mientras esperaba, no se toca la selección
+        if (this.brandId() === brandId && !this.isSelected(m)) {
+          const item: SelectedModel = { ...m, brandName: this.brandName(), color: this.brandColor() };
+          this.selected.update(l => (this.isDevice() ? [item] : [...l, item]));
+          this.loadModels();
+        }
+        this.syncNote.set(null);
+      },
+      complete: () => {
+        if (!found) {
+          this.syncNote.set({
+            text: `«${name}» se creó, pero aún no llega a inventario. Búscalo en unos momentos.`,
+            pending: false,
+          });
+        }
+      },
+    });
+  }
+
   // ===== Marca y carga de modelos =====
   private colorFor(brandId: number): BrandColor {
     let color = this.brandColors.get(brandId);
@@ -190,6 +304,9 @@ export class ProductFormDialog {
   }
 
   onBrandChange(value: string | number | null) {
+    this.pollSub?.unsubscribe();
+    this.syncNote.set(null);
+
     const id = value === null || value === '' ? null : Number(value);
     this.brandId.set(id);
     this.search.setValue('', { emitEvent: false });

@@ -5,12 +5,24 @@
 
   <form [formGroup]="form" (ngSubmit)="submit()">
     <div class="space-y-4 px-6 py-5">
-      <p class="rounded-xl border border-border/70 bg-surface-hover/50 px-3.5 py-2.5 text-xs leading-relaxed text-body">
-        Aquí defines solo el tipo de especificación y su unidad de medida (por ejemplo,
-        <span class="font-semibold text-heading">Memoria RAM o solo RAM</span> y unidad
-        <span class="font-semibold text-heading">GB</span>). El valor de cada producto (como
-        <span class="font-semibold text-heading">2</span>) se ingresa después al crear o editar el producto.
-      </p>
+      @switch (data.catalog) {
+        @case ('specs') {
+          <p class="rounded-xl border border-border/70 bg-surface-hover/50 px-3.5 py-2.5 text-xs leading-relaxed text-body">
+            Aquí defines solo el tipo de especificación y su unidad de medida (por ejemplo,
+            <span class="font-semibold text-heading">Memoria RAM o solo RAM</span> y unidad
+            <span class="font-semibold text-heading">GB</span>). El valor de cada producto (como
+            <span class="font-semibold text-heading">2</span>) se ingresa después al crear o editar el producto.
+          </p>
+        }
+        @case ('types') {
+          <p class="rounded-xl border border-border/70 bg-surface-hover/50 px-3.5 py-2.5 text-xs leading-relaxed text-body">
+            Aquí defines el tipo de producto y su código corto (por ejemplo,
+            <span class="font-semibold text-heading">BAT</span>). Ese código se usará en el
+            <span class="font-semibold text-heading">SKU</span> y en la
+            <span class="font-semibold text-heading">etiqueta</span> del producto.
+          </p>
+        }
+      }
 
       @if (error()) {
         <div class="rounded-xl border border-red-300/60 bg-red-500/10 px-4 py-3 text-sm text-red-600 dark:text-red-400" role="alert">
