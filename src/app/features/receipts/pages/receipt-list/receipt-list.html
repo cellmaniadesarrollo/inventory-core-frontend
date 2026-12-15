@@ -85,10 +85,10 @@
       {{ pr.items.length === 1 ? 'etiqueta no salió' : 'etiquetas no salieron' }} en {{ pr.printer }}.
     </span>
     <div class="flex items-center gap-2">
-      <button type="button" (click)="retryPrint()"
-        class="cursor-pointer rounded-lg border border-amber-500/40 px-3 py-1 text-xs font-semibold hover:bg-amber-500/20">
-        Reintentar
-      </button>
+<button type="button" (click)="retryPrint()" [disabled]="retrying()"
+  class="cursor-pointer rounded-lg border border-amber-500/40 px-3 py-1 text-xs font-semibold hover:bg-amber-500/20 disabled:opacity-50">
+  {{ retrying() ? 'Cargando...' : 'Reintentar' }}
+</button>
       <button type="button" (click)="dismissRetry()"
         class="cursor-pointer rounded-lg px-2 py-1 text-xs font-semibold hover:bg-amber-500/20">
         Descartar
