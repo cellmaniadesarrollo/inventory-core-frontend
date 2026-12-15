@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @import "@angular/cdk/overlay-prebuilt.css";
 @import 'flatpickr/dist/flatpickr.min.css';
-
+@import "@angular/cdk/overlay-prebuilt.css";
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ===== TEMA CLARO (Enfoque Contraste Elevado) ===== */

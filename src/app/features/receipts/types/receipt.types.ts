@@ -230,7 +230,19 @@ export interface ReceiptFiles {
 export type ReceiptStatus = 'REGISTERED' | 'VERIFIED' | 'VOIDED';
 export type PaymentStatus = 'UNPAID' | 'PARTIAL' | 'PAID';
 export type ReceiptSortBy = 'issueDate' | 'code' | 'total' | 'createdAt';
+export interface ReceiptListProduct {
+    lineNo: number;
+    sku: string | null;      // null en líneas sin inventario
+    name: string;            // nombre del producto o descripción de la línea
+    quantity: number;
+    models: ProductModelRef[];
+}
 
+export interface ReceiptListDocument {
+    url: string;             // firmada, válida 30 min
+    mimeType: string;
+    originalName: string;
+}
 export interface ReceiptListItem {
     id: string;
     code: number;
@@ -249,6 +261,8 @@ export interface ReceiptListItem {
     linesCount: number;
     unitsCount: number;
     hasDocument: boolean;
+    document: ReceiptListDocument | null;   // NUEVO
+    products: ReceiptListProduct[];         // NUEVO
     createdAt: string;
     createdById: string;
     verifiedAt: string | null;

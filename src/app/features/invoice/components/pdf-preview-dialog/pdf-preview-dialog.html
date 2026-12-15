@@ -1,30 +1,126 @@
-<div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" (click)="closed.emit()">
-  <div class="surface-card flex h-[90vh] w-full max-w-3xl flex-col gap-3 p-4"
-       role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
-    <div class="flex items-center justify-between gap-3">
-      <h2 class="text-base font-semibold text-text">Factura {{ number() }}</h2>
-      <button type="button" (click)="closed.emit()" class="text-xs font-semibold text-primary hover:underline">
+<div
+  class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+  (click)="closed.emit()"
+>
+  <div
+    class="surface-card flex h-[92vh] w-full max-w-4xl flex-col gap-3 p-4"
+    role="dialog"
+    aria-modal="true"
+    (click)="$event.stopPropagation()"
+  >
+    <!-- Encabezado -->
+    <div class="flex items-center justify-between gap-3 border-b border-border pb-2.5">
+      <h2 class="truncate text-base font-semibold text-text">Factura {{ number() }}</h2>
+      <button
+        type="button"
+        (click)="closed.emit()"
+        class="cursor-pointer text-xs font-semibold text-primary hover:underline"
+      >
         Cerrar
       </button>
     </div>
 
-    <div class="min-h-0 flex-1">
-      @if (error()) {
-        <p class="text-sm text-red-700 dark:text-red-300">No se pudo cargar el PDF.</p>
-      } @else if (frameUrl(); as url) {
-        <iframe [src]="url" class="h-full w-full border-0" title="Vista previa de la factura"></iframe>
-      } @else {
-        <p class="text-sm text-body">Cargando PDF...</p>
-      }
-    </div>
+    <!-- Barra de controles: Paginación + Zoom + Abrir / Descargar -->
+    @if (!loading() && !error() && totalPages() > 0) {
+      <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-xs">
+        <!-- Paginación -->
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            (click)="prevPage()"
+            [disabled]="!canPrev()"
+            class="cursor-pointer rounded border border-border px-2.5 py-1 font-medium hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Anterior
+          </button>
+          <span class="font-medium text-body">
+            Página {{ currentPage() }} de {{ totalPages() }}
+          </span>
+          <button
+            type="button"
+            (click)="nextPage()"
+            [disabled]="!canNext()"
+            class="cursor-pointer rounded border border-border px-2.5 py-1 font-medium hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Siguiente
+          </button>
+        </div>
 
-    @if (linkUrl(); as url) {
-      <div class="flex justify-end gap-2">
-        <a [href]="url" target="_blank" class="rounded-lg border border-border px-4 py-2 text-sm hover:bg-surface-hover">
-          Abrir
-        </a>
-        <a [href]="url" [download]="'factura-' + number() + '.pdf'" class="btn-primary">Descargar</a>
+        <!-- Zoom + Acciones -->
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="flex items-center gap-1.5">
+            <button
+              type="button"
+              (click)="zoomOut()"
+              [disabled]="zoom() <= 0.5 || rendering()"
+              class="cursor-pointer rounded border border-border px-2 py-1 font-semibold hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-40"
+              aria-label="Alejar"
+            >
+              −
+            </button>
+            <button
+              type="button"
+              (click)="resetZoom()"
+              class="min-w-13 cursor-pointer rounded border border-border px-2 py-1 text-center font-medium hover:bg-surface-hover"
+              title="Restablecer zoom"
+            >
+              {{ zoomPercent() }}%
+            </button>
+            <button
+              type="button"
+              (click)="zoomIn()"
+              [disabled]="zoom() >= 2.5 || rendering()"
+              class="cursor-pointer rounded border border-border px-2 py-1 font-semibold hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-40"
+              aria-label="Acercar"
+            >
+              +
+            </button>
+          </div>
+
+          @if (linkUrl(); as url) {
+            <span class="hidden h-4 w-px bg-border sm:inline-block"></span>
+
+            <a
+              [href]="url"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="rounded border border-border px-2.5 py-1 font-medium text-body transition-colors hover:bg-surface-hover hover:text-heading"
+            >
+              Abrir en nueva pestaña
+            </a>
+            <a
+              [href]="url"
+              [download]="'factura-' + number() + '.pdf'"
+              class="btn-primary rounded px-2.5 py-1 font-medium"
+            >
+              Descargar
+            </a>
+          }
+        </div>
       </div>
     }
+
+    <!-- Área de visualización -->
+    <div
+      #viewerContainer
+      class="min-h-0 flex-1 overflow-auto rounded-lg border border-border bg-surface-hover p-4"
+    >
+      @if (error()) {
+        <div class="flex h-full items-center justify-center">
+          <p class="text-sm text-red-700 dark:text-red-300">No se pudo cargar el PDF.</p>
+        </div>
+      } @else if (loading()) {
+        <div class="flex h-full items-center justify-center">
+          <p class="text-sm text-body">Cargando PDF...</p>
+        </div>
+      } @else {
+        <div class="flex min-h-full items-start justify-center">
+          <canvas
+            #pdfCanvas
+            class="rounded border border-border bg-white shadow-sm"
+          ></canvas>
+        </div>
+      }
+    </div>
   </div>
 </div>

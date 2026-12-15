@@ -1,21 +1,29 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { Component, DestroyRef, computed, inject, input, model, signal } from '@angular/core';
 import { DomSanitizer, SafeUrl } from '@angular/platform-browser';
+import * as pdfjsLib from 'pdfjs-dist';
 import { CameraDialog } from '../camera-dialog/camera-dialog';
+import { PdfPreviewDialog, PreviewDialogData } from '../pdf-preview-dialog/pdf-preview-dialog';
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
+  'pdfjs-dist/build/pdf.worker.min.mjs',
+  import.meta.url,
+).toString();
+
 interface PreviewItem {
   file: File;
   url: string;
   safeUrl: SafeUrl;
   isPdf: boolean;
+  thumbnailUrl?: string;
 }
 
-
 /**
- * Subida de imágenes reutilizable: arrastrar y soltar, selector de archivos y cámara.
+ * Subida de archivos/imágenes reutilizable: arrastrar y soltar, selector de archivos y cámara.
  *
  * Uso:
  *   readonly images = signal<File[]>([]);
- *   <app-image-upload [(files)]="images" [max]="5" />
+ *   <app-image-upload [(files)]="images" [max]="5" accept="image/jpeg,image/png,image/webp,application/pdf" />
  *
  * `files` es de salida: el componente publica la lista de File; el padre la envía por FormData.
  */
@@ -36,6 +44,7 @@ export class ImageUpload {
   readonly maxSizeMb = input(5);
   readonly accept = input('image/jpeg,image/png,image/webp');
   readonly camera = input(true);
+  readonly label = input('Arrastra las imágenes aquí');
 
   readonly items = signal<PreviewItem[]>([]);
   readonly dragging = signal(false);
@@ -47,17 +56,24 @@ export class ImageUpload {
   readonly cameraAvailable = computed(
     () => this.camera() && typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia,
   );
-  readonly label = input('Arrastra las imágenes aquí');
 
   readonly typesLabel = computed(() =>
     this.accept()
       .split(',')
-      .map(t => t.trim().split('/')[1].toUpperCase()) // image/jpeg → JPEG, application/pdf → PDF
+      .map(t => t.trim())
+      .filter(Boolean)
+      .map(mime => {
+        if (mime === 'application/pdf') return 'PDF';
+        const sub = mime.split('/')[1] ?? mime;
+        return sub.toUpperCase();
+      })
       .join(', '),
   );
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.items().forEach(i => URL.revokeObjectURL(i.url)));
+    inject(DestroyRef).onDestroy(() => {
+      this.items().forEach(i => URL.revokeObjectURL(i.url));
+    });
   }
 
   // ===== Selector de archivos =====
@@ -119,7 +135,10 @@ export class ImageUpload {
 
   private addFiles(incoming: File[]) {
     this.error.set(null);
-    const allowed = this.accept().split(',').map(t => t.trim());
+    const allowed = this.accept()
+      .split(',')
+      .map(t => t.trim())
+      .filter(Boolean);
     const maxBytes = this.maxSizeMb() * 1024 * 1024;
     const keep = this.multiple() ? this.items() : [];
     const added: PreviewItem[] = [];
@@ -135,15 +154,23 @@ export class ImageUpload {
         continue;
       }
       if (keep.length + added.length >= this.limit()) {
-        errors.push(`Máximo ${this.limit()} imagen${this.limit() === 1 ? '' : 'es'}`);
+        errors.push(`Máximo ${this.limit()} archivo${this.limit() === 1 ? '' : 's'}`);
         break;
       }
+
       const url = URL.createObjectURL(file);
+      const isPdf = file.type === 'application/pdf';
+
       added.push({
-        file, url,
+        file,
+        url,
         safeUrl: this.sanitizer.bypassSecurityTrustUrl(url),
-        isPdf: file.type === 'application/pdf',
+        isPdf,
       });
+
+      if (isPdf) {
+        void this.renderPdfThumbnail(file, url);
+      }
     }
 
     if (added.length) {
@@ -152,5 +179,60 @@ export class ImageUpload {
       this.files.set(this.items().map(i => i.file));
     }
     if (errors.length) this.error.set(errors.join(' · '));
+  }
+
+  private async renderPdfThumbnail(file: File, objectUrl: string): Promise<void> {
+    if (typeof document === 'undefined') return;
+
+    try {
+      const buffer = await file.arrayBuffer();
+      const doc = await pdfjsLib.getDocument({ data: buffer }).promise;
+      const page = await doc.getPage(1);
+
+      const desiredWidth = 300;
+      const baseViewport = page.getViewport({ scale: 1 });
+      const scale = desiredWidth / baseViewport.width;
+      const viewport = page.getViewport({ scale });
+
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(viewport.width);
+      canvas.height = Math.round(viewport.height);
+
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        doc.cleanup();
+        await doc.loadingTask?.destroy();
+        return;
+      }
+
+      await page.render({ canvasContext: ctx, viewport, canvas }).promise;
+      const thumbnailUrl = canvas.toDataURL('image/jpeg', 0.8);
+
+      this.items.update(list =>
+        list.map(i => (i.url === objectUrl ? { ...i, thumbnailUrl } : i)),
+      );
+
+      canvas.width = 0;
+      canvas.height = 0;
+      doc.cleanup();
+      await doc.loadingTask?.destroy();
+    } catch {
+      // Mantiene el ícono PDF si el documento está protegido, dañado o falla el render
+    }
+  }
+  preview(item: PreviewItem) {
+    this.dialog.open<void, PreviewDialogData>(PdfPreviewDialog, {
+      maxWidth: '95vw',
+      maxHeight: '92vh',
+      autoFocus: 'dialog',
+      panelClass: ['flex', 'items-center', 'justify-center'],
+      data: {
+        name: item.file.name,
+        url: item.url,
+        safeUrl: item.safeUrl,
+        isPdf: item.isPdf,
+        file: item.file,
+      },
+    });
   }
 }

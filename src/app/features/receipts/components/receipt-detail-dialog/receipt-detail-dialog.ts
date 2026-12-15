@@ -1,12 +1,38 @@
-import { Component, computed, inject, signal } from '@angular/core';
-import { PaymentMethod, PaymentStatus, ReceiptDetail, ReceiptFile, ReceiptPayment, ReceiptStatus, RegisterPaymentResponse } from '../../types/receipt.types';
-import { DatePipe } from '@angular/common';
 import { Dialog, DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { DatePipe } from '@angular/common';
+import { Component, computed, inject, signal } from '@angular/core';
+import { DomSanitizer } from '@angular/platform-browser';
+import * as pdfjsLib from 'pdfjs-dist';
+import {
+  ImageLightboxDialog,
+  LightboxData,
+} from '../../../../shared/components/image-lightbox-dialog/image-lightbox-dialog';
+import {
+  LabelPrintDialog,
+  LabelPrintDialogData,
+} from '../../../../shared/components/label-print-dialog/label-print-dialog';
+import {
+  PdfPreviewDialog,
+  PreviewDialogData,
+} from '../../../../shared/components/pdf-preview-dialog/pdf-preview-dialog';
 import { ReceiptsService } from '../../services/receipts.service';
-import { ImageLightboxDialog, LightboxData } from '../../../../shared/components/image-lightbox-dialog/image-lightbox-dialog';
-import { PaymentDialogData, PaymentStatusDialog } from '../payment-status-dialog/payment-status-dialog';
-import { LabelPrintDialog, LabelPrintDialogData } from '../../../../shared/components/label-print-dialog/label-print-dialog';
+import {
+  PaymentMethod,
+  PaymentStatus,
+  ReceiptDetail,
+  ReceiptFile,
+  ReceiptPayment,
+  ReceiptStatus,
+  RegisterPaymentResponse,
+} from '../../types/receipt.types';
 import { buildLabelItems } from '../../utils/label-items';
+import { PaymentDialogData, PaymentStatusDialog } from '../payment-status-dialog/payment-status-dialog';
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
+  'pdfjs-dist/build/pdf.worker.min.mjs',
+  import.meta.url,
+).toString();
+
 type TabId = 'summary' | 'products' | 'payments' | 'history';
 
 const TABS: { id: TabId; label: string }[] = [
@@ -29,7 +55,11 @@ const PAYMENT: Record<PaymentStatus, { label: string; cls: string }> = {
 };
 
 const METHOD_LABELS: Record<PaymentMethod, string> = {
-  CASH: 'Efectivo', TRANSFER: 'Transferencia', CHECK: 'Cheque', CARD: 'Tarjeta', OTHER: 'Otro',
+  CASH: 'Efectivo',
+  TRANSFER: 'Transferencia',
+  CHECK: 'Cheque',
+  CARD: 'Tarjeta',
+  OTHER: 'Otro',
 };
 
 const UNIT_STATUS: Record<string, { label: string; cls: string }> = {
@@ -38,8 +68,16 @@ const UNIT_STATUS: Record<string, { label: string; cls: string }> = {
   RESERVED: { label: 'Reservado', cls: 'bg-amber-500/15 text-amber-700 dark:text-amber-300' },
 };
 
-const KIND_LABELS: Record<string, string> = { DEVICE: 'Equipo', PART: 'Repuesto', ACCESSORY: 'Accesorio' };
-const SOURCE_LABELS: Record<string, string> = { MANUAL: 'Manual', ACCESS_KEY: 'Clave de acceso' };
+const KIND_LABELS: Record<string, string> = {
+  DEVICE: 'Equipo',
+  PART: 'Repuesto',
+  ACCESSORY: 'Accesorio',
+};
+
+const SOURCE_LABELS: Record<string, string> = {
+  MANUAL: 'Manual',
+  ACCESS_KEY: 'Clave de acceso',
+};
 
 const ACTION: Record<string, { label: string; dot: string; badge: string }> = {
   CREATED: { label: 'Creado', dot: 'bg-emerald-500', badge: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' },
@@ -49,8 +87,12 @@ const ACTION: Record<string, { label: string; dot: string; badge: string }> = {
 };
 
 const FIELD_LABELS: Record<string, string> = {
-  paidTotal: 'Total pagado', paymentStatus: 'Estado de pago', status: 'Estado',
-  notes: 'Notas', documentNumber: 'N° de documento', issueDate: 'Fecha de emisión',
+  paidTotal: 'Total pagado',
+  paymentStatus: 'Estado de pago',
+  status: 'Estado',
+  notes: 'Notas',
+  documentNumber: 'N° de documento',
+  issueDate: 'Fecha de emisión',
 };
 
 @Component({
@@ -64,6 +106,7 @@ export class ReceiptDetailDialog {
   private readonly dialogRef = inject(DialogRef<boolean>);
   private readonly dialog = inject(Dialog);
   private readonly input = inject<{ id: string }>(DIALOG_DATA);
+  private readonly sanitizer = inject(DomSanitizer);
 
   readonly tabs = TABS;
   readonly detail = signal<ReceiptDetail | null>(null);
@@ -72,10 +115,24 @@ export class ReceiptDetailDialog {
   readonly notice = signal<string | null>(null);
   readonly tab = signal<TabId>('summary');
 
+  readonly pdfThumbs = signal<Record<string, string>>({});
+  private readonly pdfThumbPending = new Set<string>();
+
   private changed = false;
 
   readonly isPdf = (f: ReceiptFile) => f.mimeType === 'application/pdf';
   readonly voided = computed(() => this.detail()?.status === 'VOIDED');
+
+  readonly isImageProof = (p: ReceiptPayment) =>
+    p.hasProof && !!p.proofUrl && !!p.proofMime?.startsWith('image/');
+
+  readonly isPdfProof = (p: ReceiptPayment) =>
+    p.hasProof && !!p.proofUrl && !this.isImageProof(p);
+
+  /** Líneas con lote: solo esas se pueden etiquetar (las sin inventario tienen lot null) */
+  readonly printableLines = computed(() =>
+    (this.detail()?.lines ?? []).filter(l => l.affectsInventory && l.lot),
+  );
 
   constructor() {
     this.reload();
@@ -92,6 +149,59 @@ export class ReceiptDetailDialog {
         this.error.set(this.message(err, 'No se pudo cargar el ingreso'));
       },
     });
+  }
+
+  // ===== Miniaturas PDF =====
+  pdfThumb(url: string): string | null {
+    const existing = this.pdfThumbs()[url];
+    if (existing) return existing;
+
+    if (!this.pdfThumbPending.has(url)) {
+      this.pdfThumbPending.add(url);
+      void this.generatePdfThumb(url);
+    }
+
+    return null;
+  }
+
+  private async generatePdfThumb(url: string): Promise<void> {
+    if (typeof document === 'undefined') return;
+
+    try {
+      const res = await fetch(url);
+      if (!res.ok) return;
+
+      const buffer = await res.arrayBuffer();
+      const doc = await pdfjsLib.getDocument({ data: buffer }).promise;
+      const page = await doc.getPage(1);
+
+      const desiredWidth = 280;
+      const baseViewport = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale: desiredWidth / baseViewport.width });
+
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(viewport.width);
+      canvas.height = Math.round(viewport.height);
+
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        doc.cleanup();
+        await doc.loadingTask?.destroy();
+        return;
+      }
+
+      await page.render({ canvasContext: ctx, viewport, canvas }).promise;
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+
+      this.pdfThumbs.update(map => ({ ...map, [url]: dataUrl }));
+
+      canvas.width = 0;
+      canvas.height = 0;
+      doc.cleanup();
+      await doc.loadingTask?.destroy();
+    } catch {
+      // Mantiene el ícono de respaldo si falla la miniatura
+    }
   }
 
   // ===== Textos =====
@@ -115,6 +225,7 @@ export class ReceiptDetailDialog {
       () => this.error.set('No se pudo copiar la clave'),
     );
   }
+
   actionLabel(a: string) { return ACTION[a]?.label ?? a; }
   actionDot(a: string) { return ACTION[a]?.dot ?? 'bg-primary'; }
   actionBadge(a: string) { return ACTION[a]?.badge ?? 'bg-primary-soft text-primary'; }
@@ -127,7 +238,9 @@ export class ReceiptDetailDialog {
   }
 
   size(bytes: number) {
-    return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+    return bytes >= 1024 * 1024
+      ? `${(bytes / 1024 / 1024).toFixed(1)} MB`
+      : `${Math.max(1, Math.round(bytes / 1024))} KB`;
   }
 
   changeKeys(e: { changes: Record<string, unknown> | null }) {
@@ -149,54 +262,15 @@ export class ReceiptDetailDialog {
     const start = Math.max(0, images.indexOf(target));
     if (!images.length) return;
     this.dialog.open<void, LightboxData>(ImageLightboxDialog, {
-      data: { images: images.map(i => ({ url: i.url, fileName: i.originalName })), startIndex: start },
+      data: {
+        images: images.map(i => ({ url: i.url, fileName: i.originalName })),
+        startIndex: start,
+      },
       backdropClass: 'bg-black/80',
       panelClass: 'max-w-full',
       autoFocus: false,
     });
   }
-
-  openPayment() {
-    const d = this.detail();
-    if (!d || !d.payment.canRegisterPayment) return;
-
-    const ref = this.dialog.open<RegisterPaymentResponse, PaymentDialogData>(PaymentStatusDialog, {
-      data: { id: d.id, code: d.code, total: d.totals.total, paidTotal: d.payment.paidTotal, balance: d.payment.balance },
-      width: '36rem',
-      maxWidth: '95vw',
-      autoFocus: 'first-tabbable',
-      disableClose: true,
-    });
-
-    ref.closed.subscribe(res => {
-      if (!res) return;
-      this.changed = true;
-      this.flash(res.replayed ? 'Ese pago ya estaba registrado' : `Pago registrado. Saldo: ${res.receipt.balance}`);
-      this.reload(); // refresca pagos, saldo e historial
-    });
-  }
-
-  close() { this.dialogRef.close(this.changed); }
-
-  private flash(text: string) {
-    this.notice.set(text);
-    setTimeout(() => this.notice.set(null), 4000);
-  }
-
-  private message(err: unknown, fallback: string): string {
-    const e = err as { status?: number; error?: { message?: string | string[] } };
-    if (e.status === 0) return 'No se pudo conectar con el servidor';
-    if (e.status === 404) return 'El ingreso no existe';
-    const msg = e.error?.message;
-    return Array.isArray(msg) ? msg.join(', ') : (msg ?? fallback);
-  }
-
-
-
-  // Agrega ReceiptPayment al import de '../../types/receipt.types'
-
-  readonly isImageProof = (p: ReceiptPayment) =>
-    p.hasProof && !!p.proofUrl && !!p.proofMime?.startsWith('image/');
 
   /** Abre el comprobante en el lightbox; permite navegar entre todos los comprobantes de imagen */
   openProof(p: ReceiptPayment) {
@@ -217,11 +291,20 @@ export class ReceiptDetailDialog {
     });
   }
 
-  /** Líneas con lote: solo esas se pueden etiquetar (las sin inventario tienen lot null) */
-  readonly printableLines = computed(() =>
-    (this.detail()?.lines ?? []).filter(l => l.affectsInventory && l.lot),
-  );
-
+  /** Abre un PDF en el modal interno */
+  openPdf(url: string, name: string) {
+    this.dialog.open<void, PreviewDialogData>(PdfPreviewDialog, {
+      data: {
+        name,
+        url,
+        safeUrl: this.sanitizer.bypassSecurityTrustUrl(url),
+        isPdf: true,
+      },
+      backdropClass: 'bg-black/80',
+      panelClass: 'max-w-full',
+      autoFocus: false,
+    });
+  }
 
   openLabels() {
     const d = this.detail();
@@ -236,5 +319,50 @@ export class ReceiptDetailDialog {
       autoFocus: 'first-tabbable',
       disableClose: true,
     });
+  }
+
+  openPayment() {
+    const d = this.detail();
+    if (!d || !d.payment.canRegisterPayment) return;
+
+    const ref = this.dialog.open<RegisterPaymentResponse, PaymentDialogData>(PaymentStatusDialog, {
+      data: {
+        id: d.id,
+        code: d.code,
+        total: d.totals.total,
+        paidTotal: d.payment.paidTotal,
+        balance: d.payment.balance,
+      },
+      width: '36rem',
+      maxWidth: '95vw',
+      autoFocus: 'first-tabbable',
+      disableClose: true,
+    });
+
+    ref.closed.subscribe(res => {
+      if (!res) return;
+      this.changed = true;
+      this.flash(
+        res.replayed ? 'Ese pago ya estaba registrado' : `Pago registrado. Saldo: ${res.receipt.balance}`,
+      );
+      this.reload();
+    });
+  }
+
+  close() {
+    this.dialogRef.close(this.changed);
+  }
+
+  private flash(text: string) {
+    this.notice.set(text);
+    setTimeout(() => this.notice.set(null), 4000);
+  }
+
+  private message(err: unknown, fallback: string): string {
+    const e = err as { status?: number; error?: { message?: string | string[] } };
+    if (e.status === 0) return 'No se pudo conectar con el servidor';
+    if (e.status === 404) return 'El ingreso no existe';
+    const msg = e.error?.message;
+    return Array.isArray(msg) ? msg.join(', ') : (msg ?? fallback);
   }
 }
