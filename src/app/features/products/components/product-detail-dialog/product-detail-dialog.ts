@@ -13,7 +13,7 @@ import { SpecPicker, SelectedSpec } from '../spec-picker/spec-picker';
 type EditKey =
   | 'name' | 'color' | 'quality' | 'upc' | 'description' | 'minStock' | 'warrantyDays'
   | 'basePrice' | 'installationPrice' | 'hasTax' | 'billingMode' | 'billableInRepairOrders'
-  | 'usages' | 'models' | 'specs';
+  | 'usages' | 'models' | 'specs' | 'condition';
 
 type FieldKind = 'select' | 'text' | 'textarea' | 'number' | 'bool' | 'billing' | 'usages' | 'models';
 
@@ -25,6 +25,7 @@ interface PendingImage { file: File; url: string }
 // 2. FIELDS primero
 const FIELDS: Field[] = [
   { key: 'name', label: 'Nombre', kind: 'select' },
+  { key: 'condition', label: 'Condición', kind: 'select' },
   { key: 'color', label: 'Color', kind: 'select' },
   { key: 'quality', label: 'Calidad', kind: 'select' },
   { key: 'upc', label: 'Código de barras (UPC)', kind: 'text' },
@@ -64,7 +65,7 @@ type IconName = keyof typeof ICONS;
 interface Section { title: string; icon: IconName; fields: Field[]; wide?: boolean }
 
 const SECTIONS: Section[] = [
-  { title: 'Identificación', icon: 'tag', fields: [field('name'), field('color'), field('quality'), field('upc')] },
+  { title: 'Identificación', icon: 'tag', fields: [field('name'), field('condition'), field('color'), field('quality'), field('upc')] },
   { title: 'Precio y facturación', icon: 'money', fields: [field('basePrice'), field('installationPrice'), field('billingMode'), field('hasTax'), field('billableInRepairOrders')] },
   { title: 'Inventario', icon: 'box', fields: [field('minStock'), field('warrantyDays')] },
   { title: 'Usos', icon: 'grid', fields: [field('usages')] },
@@ -90,6 +91,7 @@ const FIELD_LABELS: Record<string, string> = {
   minStock: 'Stock mínimo', warrantyDays: 'Garantía (días)', billingMode: 'Facturación',
   hasTax: 'Impuesto', billableInRepairOrders: 'Facturable en reparaciones', modelIds: 'Modelos',
   usageIds: 'Usos', specs: 'Especificaciones', status: 'Activo', code: 'Código', sku: 'SKU',
+  conditionId: 'Condición',
 };
 
 type TabId = 'data' | 'stock' | 'history';
@@ -229,6 +231,7 @@ export class ProductDetailDialog {
     const dash = '—';
     switch (key) {
       case 'name': return d.name.name;
+      case 'condition': return d.condition?.name ?? dash;
       case 'color': return d.color?.name ?? dash;
       case 'quality': return d.quality?.name ?? dash;
       case 'upc': return d.upc ?? dash;
@@ -261,6 +264,7 @@ export class ProductDetailDialog {
 
     const initial: Record<EditKey, any> = {
       name: d.name.id,
+      condition: d.condition?.id ?? '',
       color: d.color?.id ?? '',
       quality: d.quality?.id ?? '',
       upc: d.upc ?? '',
@@ -302,6 +306,17 @@ export class ProductDetailDialog {
     this.confirming.set(false);
   }
 
+  selectOptions(key: EditKey): { id: string; name: string }[] {
+    const o = this.options();
+    if (!o) return [];
+    switch (key) {
+      case 'name': return o.names;
+      case 'color': return o.colors;
+      case 'condition': return o.conditions;
+      default: return o.qualities;
+    }
+  }
+
   /** Primer clic en Guardar: valida y pide confirmación. */
   askConfirm() {
     const err = this.validate(this.editing()!);
@@ -313,6 +328,7 @@ export class ProductDetailDialog {
     const v = this.draft();
     switch (key) {
       case 'name': return v ? null : 'Selecciona un nombre';
+      case 'condition': return v ? null : 'Selecciona una condición';
       case 'usages': return v.length ? null : 'Selecciona al menos un uso';
       case 'upc': return String(v).length > 100 ? 'Máximo 100 caracteres' : null;
       case 'installationPrice':
@@ -330,6 +346,7 @@ export class ProductDetailDialog {
     const v = this.draft();
     switch (key) {
       case 'name': return { productNameId: v };
+      case 'condition': return { conditionId: v };
       case 'color': return { colorId: v || null };
       case 'quality': return { qualityId: v || null };
       case 'upc': return { upc: String(v).trim() || null };
@@ -418,6 +435,10 @@ export class ProductDetailDialog {
         ([id, val]) => `${names.get(id) ?? 'especificación eliminada'}${val ? ': ' + val : ''}`,
       );
       return parts.join(', ') || '—';
+    }
+    if (key === 'conditionId') {
+      const all = [...(this.options()?.conditions ?? []), ...(this.detail()?.condition ? [this.detail()!.condition!] : [])];
+      return all.find(c => c.id === String(v))?.name ?? 'condición eliminada';
     }
     if (Array.isArray(v)) return v.join(', ') || '—';
     return String(v);

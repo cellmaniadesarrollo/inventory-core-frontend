@@ -118,6 +118,7 @@ export class ProductFormDialog {
     productTypeId: ['', Validators.required],
     colorId: [''],
     qualityId: [''],
+    conditionId: ['', Validators.required],
     upc: ['', Validators.maxLength(100)],
     description: [''],
     trackingMode: ['QUANTITY' as TrackingMode],
@@ -178,6 +179,8 @@ export class ProductFormDialog {
         this.data.set(d);
         const sellable = d.usages.find(u => u.code === 'SELLABLE');
         if (sellable) this.selectedUsageIds.set([sellable.id]);
+        const newCondition = d.conditions.find(c => c.code === 'NEW');
+        if (newCondition) this.form.controls.conditionId.setValue(newCondition.id);
         this.loadingData.set(false);
       },
       error: err => {
@@ -479,6 +482,7 @@ export class ProductFormDialog {
       productTypeId: v.productTypeId,
       colorId: v.colorId || undefined,
       qualityId: v.qualityId || undefined,
+      conditionId: v.conditionId || undefined,
       upc: v.upc.trim() || undefined,
       description: v.description.trim() || undefined,
       trackingMode: v.trackingMode,

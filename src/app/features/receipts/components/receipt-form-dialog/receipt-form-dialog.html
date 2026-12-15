@@ -465,16 +465,16 @@
           Total pagos:
           <b class="tabular-nums text-heading">{{ paymentsTotal() | number: '1.2-2' }}</b>
         </span>
-        @let inv = totals().total;
-        @if (paymentsTotal() > inv + 0.001) {
-        <span class="font-medium text-red-600 dark:text-red-400">
-          Superan el total del ingreso ({{ inv | number: '1.2-2' }})
-        </span>
-        } @else {
-        <span class="text-text-subtle">
-          Restante: {{ (inv - paymentsTotal()) | number: '1.2-2' }}
-        </span>
-        }
+@let inv = totals().total;
+@if (paymentsExceed()) {
+  <span class="font-medium text-red-600 dark:text-red-400">
+    Superan el total del ingreso ({{ inv | number: '1.2-2' }})
+  </span>
+} @else {
+  <span class="text-text-subtle">
+    Restante: {{ (inv - paymentsTotal()) | number: '1.2-2' }}
+  </span>
+}
       </div>
       }
     </section>

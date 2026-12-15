@@ -41,6 +41,7 @@
                     @for (r of [
                     { l: 'Tipo', v: d.type.name },
                     { l: 'Clase', v: d.kind },
+                    { l: 'Condición', v: (d.condition?.name ?? '—') },
                     { l: 'Seguimiento', v: d.trackingMode === 'SERIAL' ? 'Por serie' : 'Por cantidad' },
                     { l: 'Creado', v: (d.createdAt | date: 'dd/MM/yyyy') }
                     ]; track r.l) {
@@ -339,13 +340,11 @@
 
                             @switch (f.kind) {
                             @case ('select') {
-                            <select class="input-field" [value]="draft()"
-                                (change)="setDraft($any($event.target).value)">
-                                @if (f.key !== 'name') {
+                            <select class="input-field" [value]="draft()" (change)="setDraft($any($event.target).value)">
+                                @if (f.key !== 'name' && f.key !== 'condition') {
                                 <option value="">Sin {{ f.key === 'color' ? 'color' : 'calidad' }}</option>
                                 }
-                                @for (o of f.key === 'name' ? options()?.names : f.key === 'color' ? options()?.colors :
-                                options()?.qualities; track o.id) {
+                                @for (o of selectOptions(f.key); track o.id) {
                                 <option [value]="o.id" [selected]="o.id === draft()">{{ o.name }}</option>
                                 }
                             </select>

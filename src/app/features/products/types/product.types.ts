@@ -10,6 +10,16 @@ export interface CatalogItem {
     isSystem?: boolean; // true = sembrado por el sistema, no se puede eliminar
 }
 
+export interface ConditionOption extends CatalogItem {
+    code: string; // NEW, REMANUFACTURED...
+}
+
+export interface ConditionRef {
+    id: string;
+    name: string;
+    code: string;
+}
+
 // `kind` aún no lo envía el backend en new-data (ver reglas de equipo completo)
 export interface ProductTypeItem extends CatalogItem {
     kind?: 'DEVICE' | string;
@@ -62,6 +72,7 @@ export interface NewDataResponse {
     kinds: CatalogItem[];
     usages: UsageOption[];
     specs: SpecOption[];
+    conditions: ConditionOption[];
 }
 
 export interface CreateProductRequest {
@@ -69,6 +80,7 @@ export interface CreateProductRequest {
     productTypeId: string;
     colorId?: string;
     qualityId?: string;
+    conditionId?: string;
     upc?: string;
     description?: string;
     trackingMode?: TrackingMode;
@@ -121,6 +133,7 @@ export interface ProductListQuery {
     kind?: string;
     colorId?: string;
     qualityId?: string;
+    conditionId?: string;
     brandId?: string;
     modelId?: string;
     usageId?: string;
@@ -165,6 +178,7 @@ export interface ProductListItem {
     type: { id: string; name: string; code: string };
     color: { id: string; name: string; hex: string | null } | null;
     quality: { id: string; name: string } | null;
+    condition: ConditionRef | null;
     brands: Brand[];
     models: ProductModel[];
     minStock: number;
@@ -192,6 +206,7 @@ export interface ListFilters {
     stockStatuses: ListOption[];
     productTypes: { id: string; name: string; code: string; kind: string }[];
     qualities: { id: string; name: string }[];
+    conditions: { id: string; name: string }[];
     usages: { id: string; code: string; name: string; area: string }[];
     sortOptions: ListOption[];
     specs: { id: string; code: string; name: string; unit: string | null }[];
@@ -254,6 +269,7 @@ export interface ProductDetail {
     type: { id: string; name: string; code: string };
     color: { id: string; name: string; hex: string | null } | null;
     quality: { id: string; name: string } | null;
+    condition: ConditionRef | null;
     brands: Brand[];
     models: (ProductModel & { brandId: number; brandName: string })[];
     usages: UsageOption[];
@@ -282,6 +298,7 @@ export interface UpdateProductRequest {
     productNameId?: string;
     colorId?: string | null;
     qualityId?: string | null;
+    conditionId?: string;
     upc?: string | null;
     description?: string | null;
     basePrice?: number;
