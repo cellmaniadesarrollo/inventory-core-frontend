@@ -2,9 +2,9 @@ import { RouterLink } from '@angular/router';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormControl, ReactiveFormsModule } from '@angular/forms';
-import { catchError, debounceTime, distinctUntilChanged, merge, of, switchMap, tap } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, merge, Observable, of, switchMap, tap } from 'rxjs';
 import { InvoicesService } from '../../services/invoice.service';
-import { SalesService } from '../../services/sales.service';
+import { SalesService, ReceiptPrintFormat } from '../../services/sales.service';
 import {
   DocKind, DocumentFilters, DocumentItem, DocumentListQuery, DocumentListResponse,
 } from '../../types/invoice.type';
@@ -54,7 +54,7 @@ interface DetailView {
   imports: [RouterLink, ReactiveFormsModule, PdfPreviewDialog, DateRangePicker],
   templateUrl: './invoice-list.html',
   styleUrl: './invoice-list.css',
-  host: { '(document:keydown.escape)': 'closeDetail()' },
+  host: { '(document:keydown.escape)': 'closeDetail(); closePrintDialog()' },
 })
 export class InvoiceList {
   private readonly api = inject(InvoicesService);
@@ -142,6 +142,7 @@ export class InvoiceList {
   readonly printing = signal<string | null>(null);
   readonly printMsg = signal<{ ok: boolean; text: string } | null>(null);
   readonly pdfDoc = signal<DocumentItem | null>(null);
+  readonly printDialog = signal<{ doc: DocumentItem; hasOpenBox: boolean | null } | null>(null);
 
   constructor() {
     // Carga reactiva: cada cambio de query cancela la petición anterior.
@@ -283,9 +284,37 @@ export class InvoiceList {
 
   print(d: DocumentItem) {
     if (this.printing()) return;
+
+    // Factura: sin Open Box, el diálogo solo ofrece Full y Minimalista
+    if (d.kind === 'FACTURA') {
+      this.printDialog.set({ doc: d, hasOpenBox: false });
+      return;
+    }
+
+    this.printDialog.set({ doc: d, hasOpenBox: null });
+    this.sales.receiptPrintOptions(d.id).subscribe({
+      next: (r) => this.printDialog.update((s) => s && { ...s, hasOpenBox: r.hasOpenBox }),
+      error: () => this.printDialog.update((s) => s && { ...s, hasOpenBox: false }),
+    });
+  }
+
+  printAs(format: ReceiptPrintFormat) {
+    const d = this.printDialog()?.doc;
+    if (!d) return;
+    this.printDialog.set(null);
+    this.send(
+      d,
+      d.kind === 'FACTURA'
+        ? this.api.print(d.id, format === 'MINIMAL' ? 'MINIMAL' : 'FULL')
+        : this.sales.printReceipt(d.id, format),
+    );
+  }
+
+  closePrintDialog() { this.printDialog.set(null); }
+
+  private send(d: DocumentItem, req: Observable<unknown>) {
     this.printing.set(d.id);
     this.printMsg.set(null);
-    const req = d.kind === 'FACTURA' ? this.api.print(d.id) : this.sales.printReceipt(d.id);
     req.subscribe({
       next: () => {
         this.printing.set(null);
