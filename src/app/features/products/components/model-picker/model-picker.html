@@ -14,16 +14,43 @@
 
   <!-- Marca + búsqueda -->
   <div class="grid gap-2 sm:grid-cols-[12rem_1fr]">
-    <select class="input-field" aria-label="Marca" (change)="onBrand($any($event.target).value)">
-      <option value="">Marca...</option>
-      @for (b of brands(); track b.id) {
-        <option [value]="b.id">{{ b.name }}</option>
+    <div class="flex gap-2">
+      <app-search-select class="min-w-0 flex-1" [options]="brandList()"
+        placeholder="Marca..." [clearable]="true" [formControl]="brandControl" />
+      @if (canManageCatalog()) {
+        <button type="button" (click)="createBrand()" aria-label="Crear marca" title="Nueva marca"
+          class="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border text-body transition-colors hover:bg-surface-hover hover:text-heading">
+          +
+        </button>
       }
-    </select>
-    <input type="text" class="input-field" [formControl]="search" autocomplete="off"
-      [readonly]="brandId() === null"
-      [placeholder]="brandId() === null ? 'Primero elige una marca' : 'Buscar modelo...'" />
+    </div>
+
+    <div class="flex gap-2">
+      <input type="text" class="input-field min-w-0 flex-1" [formControl]="search" autocomplete="off"
+        [readonly]="brandId() === null"
+        [placeholder]="brandId() === null ? 'Primero elige una marca' : 'Buscar modelo...'" />
+      @if (canManageCatalog()) {
+        <button type="button" (click)="createModel()" [disabled]="brandId() === null"
+          aria-label="Crear modelo" title="Nuevo modelo"
+          class="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border text-body transition-colors hover:bg-surface-hover hover:text-heading disabled:cursor-not-allowed disabled:opacity-50">
+          +
+        </button>
+      }
+    </div>
   </div>
+
+  @if (syncNote(); as n) {
+    <p class="flex items-center gap-2 text-xs"
+      [class]="n.pending ? 'text-text-subtle' : 'text-amber-600 dark:text-amber-400'">
+      @if (n.pending) {
+        <svg class="h-3.5 w-3.5 animate-spin" viewBox="0 0 24 24" fill="none">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
+          <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
+        </svg>
+      }
+      {{ n.text }}
+    </p>
+  }
 
   <!-- Resultados (en línea, sin overlay) -->
   @if (brandId() !== null) {

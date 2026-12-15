@@ -1,5 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { FormControl } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ProductsService } from '../../services/products.service';
 import { Dialog, DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { AuditEntry, BillingMode, BranchStock, CompatModel, NewDataResponse, PageMeta, ProductDetail, UpdateProductRequest } from '../../types/product.types';
@@ -8,6 +10,8 @@ import { ImageLightboxDialog, LightboxData } from '../../../../shared/components
 import { CameraDialog } from '../../../../shared/components/camera-dialog/camera-dialog';
 import { PRODUCT_HELP } from '../product-help';
 import { SpecPicker, SelectedSpec } from '../spec-picker/spec-picker';
+import { CatalogField } from '../catalog-field/catalog-field';
+import { CatalogKey } from '../../types/catalog.types';
 
 // 1. Tipos base
 type EditKey =
@@ -118,8 +122,22 @@ const UNIT_STATUS_LABELS: Record<string, string> = {
 
 const MOVEMENT_LABELS: Record<string, string> = { RECEIPT_IN: 'Entrada por recepción' };
 
+const CATALOG_BY_FIELD: Partial<Record<EditKey, CatalogKey>> = {
+  name: 'names',
+  condition: 'conditions',
+  color: 'colors',
+  quality: 'qualities',
+};
+
+const SELECT_PLACEHOLDERS: Partial<Record<EditKey, string>> = {
+  name: 'Buscar nombre...',
+  condition: 'Buscar condición...',
+  color: 'Sin color',
+  quality: 'Sin calidad',
+};
+
 @Component({
-  imports: [DatePipe, ModelPicker, SpecPicker],
+  imports: [DatePipe, ModelPicker, SpecPicker, CatalogField],
   selector: 'app-product-detail-dialog',
   styleUrl: './product-detail-dialog.css',
   templateUrl: './product-detail-dialog.html',
@@ -150,6 +168,9 @@ export class ProductDetailDialog {
   readonly confirming = signal(false);
   readonly saving = signal(false);
   readonly fieldError = signal<string | null>(null);
+
+  // Control que alimenta a <app-catalog-field>; se sincroniza con draft
+  readonly catalogControl = new FormControl('', { nonNullable: true });
 
   // Historial
   readonly entries = signal<AuditEntry[]>([]);
@@ -192,7 +213,15 @@ export class ProductDetailDialog {
     this.reload();
     // Libera las URLs blob de las vistas previas al cerrar el diálogo
     inject(DestroyRef).onDestroy(() => this.pending().forEach(p => URL.revokeObjectURL(p.url)));
+
+    // El search-select emite null al limpiar; el draft usa '' para "sin valor"
+    this.catalogControl.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(v => this.setDraft(v ?? ''));
   }
+
+  catalogOf(key: EditKey): CatalogKey { return CATALOG_BY_FIELD[key]!; }
+  placeholderFor(key: EditKey): string { return SELECT_PLACEHOLDERS[key] ?? 'Buscar...'; }
 
   // ===== Carga =====
   private reload() {
@@ -254,13 +283,11 @@ export class ProductDetailDialog {
     const d = this.detail();
     if (!d || this.inactive()) return;
 
-    // Los catálogos se cargan solo la primera vez que se edita
-    if (!this.options()) {
-      this.service.getNewData().subscribe({
-        next: o => this.options.set(o),
-        error: err => this.fieldError.set(this.message(err, 'No se pudieron cargar las opciones')),
-      });
-    }
+    // Se recarga en cada edición: los catálogos pueden haber cambiado (crear/eliminar)
+    this.service.getNewData().subscribe({
+      next: o => this.options.set(o),
+      error: err => this.fieldError.set(this.message(err, 'No se pudieron cargar las opciones')),
+    });
 
     const initial: Record<EditKey, any> = {
       name: d.name.id,
@@ -284,6 +311,7 @@ export class ProductDetailDialog {
     };
     this.editing.set(key);
     this.draft.set(initial[key]);
+    if (CATALOG_BY_FIELD[key]) this.catalogControl.setValue(initial[key] ?? '', { emitEvent: false });
     this.confirming.set(false);
     this.fieldError.set(null);
   }
