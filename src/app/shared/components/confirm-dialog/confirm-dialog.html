@@ -1,1 +1,63 @@
-<p>confirm-dialog works!</p>
+<div class="surface-card w-[min(92vw,24rem)] p-6 text-center shadow-2xl" role="alertdialog"
+  aria-modal="true" aria-labelledby="confirm-title">
+
+  <!-- Icono -->
+  <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full transition-colors"
+    [class]="phase() === 'success'
+      ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+      : danger ? 'bg-red-500/15 text-red-600 dark:text-red-400' : 'bg-primary/15 text-primary'">
+    @switch (phase()) {
+      @case ('loading') {
+        <svg class="h-7 w-7 animate-spin" viewBox="0 0 24 24" fill="none">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
+          <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
+        </svg>
+      }
+      @case ('success') {
+        <svg class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+        </svg>
+      }
+      @default {
+        <svg class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+          <path stroke-linecap="round" stroke-linejoin="round"
+            d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+        </svg>
+      }
+    }
+  </div>
+
+  <h2 id="confirm-title" class="text-lg font-bold text-heading">
+    {{ phase() === 'success' ? (data.successLabel ?? 'Listo') : data.title }}
+  </h2>
+
+  @if (phase() !== 'success') {
+    <p class="mt-1.5 text-sm text-body">{{ data.message }}</p>
+    @if (data.detail) {
+      <p class="mt-1 text-xs text-text-subtle">{{ data.detail }}</p>
+    }
+  }
+
+  @if (error()) {
+    <div class="mt-4 rounded-xl border border-red-300/60 bg-red-500/10 px-3 py-2 text-left text-sm text-red-600 dark:text-red-400"
+      role="alert">
+      {{ error() }}
+    </div>
+  }
+
+  @if (phase() !== 'success') {
+    <div class="mt-6 flex justify-center gap-3">
+      <button type="button" (click)="cancel()" [disabled]="phase() === 'loading'"
+        class="cursor-pointer rounded-xl border border-border px-5 py-2.5 text-sm font-semibold text-body hover:bg-surface-hover hover:text-heading disabled:cursor-not-allowed disabled:opacity-50">
+        Cancelar
+      </button>
+      <button type="button" (click)="confirm()" [disabled]="phase() === 'loading'"
+        class="cursor-pointer rounded-xl px-5 py-2.5 text-sm font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-60"
+        [class]="danger ? 'bg-red-600 hover:bg-red-700' : 'bg-primary hover:opacity-90'">
+        {{ phase() === 'loading'
+          ? (data.loadingLabel ?? 'Procesando...')
+          : error() ? 'Reintentar' : (data.confirmLabel ?? 'Confirmar') }}
+      </button>
+    </div>
+  }
+</div>

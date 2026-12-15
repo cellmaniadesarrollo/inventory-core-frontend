@@ -1,9 +1,24 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { Component, computed, inject, signal } from '@angular/core';
+import { NgTemplateOutlet, DatePipe } from '@angular/common';
+import { DomSanitizer } from '@angular/platform-browser';
 import { ReceiptFormDialog } from '../../components/receipt-form-dialog/receipt-form-dialog';
-import { DocumentTypeOption, LabeledOption, ListReceiptsQuery, PaymentStatus, Receipt, ReceiptListFilters, ReceiptListItem, ReceiptPrintItem, ReceiptSortBy, ReceiptStatus, RegisterPaymentResponse, SupplierOption } from '../../types/receipt.types';
+import {
+  DocumentTypeOption,
+  LabeledOption,
+  ListReceiptsQuery,
+  PaymentStatus,
+  Receipt,
+  ReceiptListFilters,
+  ReceiptListItem,
+  ReceiptListProduct,
+  ReceiptPrintItem,
+  ReceiptSortBy,
+  ReceiptStatus,
+  RegisterPaymentResponse,
+  SupplierOption,
+} from '../../types/receipt.types';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { DatePipe } from '@angular/common';
 import { Autocomplete } from '../../../../shared/components/autocomplete/autocomplete';
 import { ReceiptsService } from '../../services/receipts.service';
 import { PaginationMeta } from '../../../suppliers/types/supplier.types';
@@ -15,6 +30,9 @@ import { DateRangePicker } from '../../../../shared/components/date-range-picker
 import { PrinterType } from '../../../../shared/types/label.types';
 import { buildLabelItems } from '../../utils/label-items';
 import { LabelPrintDialog, LabelPrintDialogData } from '../../../../shared/components/label-print-dialog/label-print-dialog';
+import { PdfPreviewDialog, PreviewDialogData } from '../../../../shared/components/pdf-preview-dialog/pdf-preview-dialog';
+import { ImageLightboxDialog, LightboxData } from '../../../../shared/components/image-lightbox-dialog/image-lightbox-dialog';
+
 
 const STATUS_CLASS: Record<ReceiptStatus, string> = {
   REGISTERED: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
@@ -43,7 +61,7 @@ const FALLBACK_SORT: LabeledOption<ReceiptSortBy>[] = [
 ];
 
 @Component({
-  imports: [ReactiveFormsModule, DatePipe, Autocomplete, DateRangePicker,],
+  imports: [ReactiveFormsModule, NgTemplateOutlet, DatePipe, Autocomplete, DateRangePicker],
   selector: 'app-receipt-list',
   styleUrl: './receipt-list.css',
   templateUrl: './receipt-list.html',
@@ -51,12 +69,17 @@ const FALLBACK_SORT: LabeledOption<ReceiptSortBy>[] = [
 export class ReceiptList {
   private readonly dialog = inject(Dialog);
   private readonly api = inject(ReceiptsService);
+  private readonly sanitizer = inject(DomSanitizer);
 
   readonly notice = signal<string | null>(null);
   readonly error = signal<string | null>(null);
   readonly loading = signal(true);
   readonly items = signal<ReceiptListItem[]>([]);
   readonly meta = signal<PaginationMeta | null>(null);
+
+  /** Cuántos productos se ven antes del "Ver más" */
+  readonly previewLimit = 3;
+  private readonly expanded = signal<ReadonlySet<string>>(new Set());
 
   /** "id:impresora" en curso; bloquea el doble clic y muestra el estado solo en el botón pulsado */
   readonly printingKey = signal<string | null>(null);
@@ -130,6 +153,7 @@ export class ReceiptList {
         this.error.set(null);
         this.loading.set(false);
       });
+
     // Suscripción para el rango de fechas
     this.dateRangeControl.valueChanges
       .pipe(takeUntilDestroyed())
@@ -147,6 +171,32 @@ export class ReceiptList {
   }
 
   reload() { this.reloadTick.update(n => n + 1); }
+
+  // ---------- Expansión de productos y modelos ----------
+  isExpanded(id: string) { return this.expanded().has(id); }
+
+  toggleExpanded(id: string) {
+    this.expanded.update(s => {
+      const next = new Set(s);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+  }
+
+  visibleProducts(r: ReceiptListItem) {
+    return this.isExpanded(r.id) ? r.products : r.products.slice(0, this.previewLimit);
+  }
+
+  /** "Samsung A54, Apple iPhone 12 +2" */
+  modelsLabel(p: ReceiptListProduct) {
+    const shown = p.models.slice(0, 2).map(m => `${m.brand} ${m.name}`).join(', ');
+    const extra = p.models.length - 2;
+    return extra > 0 ? `${shown} +${extra}` : shown;
+  }
+
+  modelsTitle(p: ReceiptListProduct) {
+    return p.models.map(m => `${m.brand} ${m.name}`).join(', ');
+  }
 
   // ---------- Filtros ----------
   clearSearch() { this.search.setValue(''); }
@@ -171,8 +221,6 @@ export class ReceiptList {
   clear() {
     this.search.setValue('', { emitEvent: false });
     this.searchText.set('');
-
-    // <-- Añade esta línea para limpiar el selector de fechas y su input visual -->
     this.dateRangeControl.setValue(null, { emitEvent: false });
 
     this.patch({
@@ -182,7 +230,7 @@ export class ReceiptList {
       status: '',
       paymentStatus: '',
       documentTypeId: '',
-      page: 1
+      page: 1,
     });
   }
 
@@ -216,6 +264,35 @@ export class ReceiptList {
   }
 
   // ---------- Acciones ----------
+  openDocument(r: ReceiptListItem) {
+    const doc = r.document;
+    if (!doc) return;
+
+    const isPdf = this.isPdfDocument(doc);
+
+    if (isPdf) {
+      this.dialog.open<void, PreviewDialogData>(PdfPreviewDialog, {
+        data: {
+          name: doc.originalName,
+          url: doc.url,
+          safeUrl: this.sanitizer.bypassSecurityTrustUrl(doc.url),
+          isPdf: true,
+        },
+        autoFocus: false,
+        maxWidth: '95vw',
+      });
+    } else {
+      this.dialog.open<void, LightboxData>(ImageLightboxDialog, {
+        data: { images: [{ url: doc.url, fileName: doc.originalName }], startIndex: 0 },
+        autoFocus: false,
+        maxWidth: '95vw',
+      });
+    }
+  }
+  isPdfDocument(doc: ReceiptListItem['document']) {
+    if (!doc) return false;
+    return doc.mimeType === 'application/pdf' || /\.pdf$/i.test(doc.originalName);
+  }
   openDetail(id: string) {
     const ref = this.dialog.open<boolean>(ReceiptDetailDialog, {
       data: { id },

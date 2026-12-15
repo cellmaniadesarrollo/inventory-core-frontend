@@ -8,6 +8,7 @@ import { CatalogItem } from '../../types/product.types';
 import { CatalogCreateDialog } from '../catalog-create-dialog/catalog-create-dialog';
 import { AuthService } from '../../../../core/services/auth.service';
 import { ACCESS } from '../../../../core/constants/groups';
+import { ConfirmService } from '../../../../shared/services/confirm.service';
 
 @Component({
   imports: [ReactiveFormsModule, SearchSelect],
@@ -19,6 +20,7 @@ export class CatalogField {
   private readonly dialog = inject(Dialog);
   private readonly service = inject(CatalogsService);
   private readonly auth = inject(AuthService);
+  private readonly confirmService = inject(ConfirmService);
 
   readonly catalog = input.required<CatalogKey>();
   readonly label = input.required<string>();
@@ -59,15 +61,21 @@ export class CatalogField {
   remove(item: CatalogItem, e: Event) {
     e.stopPropagation();
     if (!this.canManageCatalog()) return;
-    if (!confirm(`¿Eliminar "${item.name}"?`)) return;
 
-    this.error.set(null);
-    this.service.remove(this.catalog(), item.id).subscribe({
-      next: () => {
+    this.confirmService
+      .confirm({
+        title: 'Eliminar elemento',
+        message: `¿Eliminar "${item.name}"?`,
+        detail: 'Esta acción no se puede deshacer. Si está en uso, no se podrá eliminar.',
+        confirmLabel: 'Sí, eliminar',
+        loadingLabel: 'Eliminando...',
+        successLabel: 'Eliminado',
+        action: () => this.service.remove(this.catalog(), item.id),
+      })
+      .subscribe(ok => {
+        if (!ok) return;
         this.list.update(l => l.filter(x => x.id !== item.id));
         if (this.control().value === item.id) this.control().setValue('');
-      },
-      error: err => this.error.set(err?.error?.message ?? 'No se pudo eliminar'),
-    });
+      });
   }
 }
