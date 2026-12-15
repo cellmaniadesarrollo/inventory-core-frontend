@@ -594,6 +594,14 @@ export class InvoiceForm {
   }
 
   addOption(o: SaleOption) {
+
+    console.log('[InvoiceForm] Producto seleccionado:', {
+      product: o.product,
+      lot: o.lot,
+      unit: o.unit,
+      rawOption: o,
+    });
+
     this.candidates.set([]);
     const rows = (this.value().lines ?? []) as any[];
     const idx = rows.findIndex((l) =>

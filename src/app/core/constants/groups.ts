@@ -10,6 +10,7 @@ export const GROUPS = {
 } as const;
 
 export const ADMIN_GROUPS: readonly string[] = [GROUPS.COMPANY_ADMIN, GROUPS.ADMINS];
+export const PAYMENT_CHECK_GROUPS: readonly string[] = [...ADMIN_GROUPS, GROUPS.BOSS];
 
 // Exclusivo para crear/eliminar catálogos
 export const CATALOG_GROUPS: readonly string[] = [
@@ -39,4 +40,5 @@ export const ACCESS = {
   movements: MANAGEMENT_GROUPS,
   signature: ADMIN_GROUPS,
   catalogs: CATALOG_GROUPS,
+  paymentChecks: PAYMENT_CHECK_GROUPS,
 } as const;
