@@ -20,7 +20,7 @@ import { PRINTERS, PrinterType } from '../../../../shared/types/label.types';
 type UnitGroup = FormArray<FormControl<string>>; // un equipo = 1 a 4 seriales
 
 const newUnit = (): UnitGroup => new FormArray([new FormControl('', { nonNullable: true })]);
-
+const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 const newLine = () =>
   new FormGroup({
     affectsInventory: new FormControl(true, { nonNullable: true }),
@@ -63,6 +63,8 @@ const today = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
+
+
 
 @Component({
   imports: [ReactiveFormsModule, DecimalPipe, Autocomplete, ImageUpload],
@@ -264,23 +266,44 @@ export class ReceiptFormDialog {
   }
 
   paymentsTotal(): number {
-    return this.payments.controls.reduce((sum, p) => sum + (Number(p.controls.amount.value) || 0), 0);
+    return round2(
+      this.payments.controls.reduce((sum, p) => sum + (Number(p.controls.amount.value) || 0), 0)
+    );
+  }
+
+  /** true si los pagos superan el total (comparación en centavos) */
+  paymentsExceed(): boolean {
+    return Math.round(this.paymentsTotal() * 100) > Math.round(this.totals().total * 100);
   }
 
   // ===== Totales =====
   lineSubtotal(line: LineGroup) {
     const v = line.getRawValue();
-    return Math.max((v.quantity || 0) * (v.unitCost || 0) - (v.discount || 0), 0);
+    return round2(Math.max((v.quantity || 0) * (v.unitCost || 0) - (v.discount || 0), 0));
   }
 
+
+
   totals() {
-    let subtotal = 0, tax = 0;
+    let subtotal = 0;
+    const baseByRate = new Map<number, number>();
+
     for (const line of this.lines.controls) {
-      const s = this.lineSubtotal(line);
+      const s = this.lineSubtotal(line);          // ya redondeado a 2 decimales
+      const rate = line.getRawValue().purchaseTaxRate || 0;
       subtotal += s;
-      tax += (s * (line.getRawValue().purchaseTaxRate || 0)) / 100;
+      baseByRate.set(rate, (baseByRate.get(rate) ?? 0) + s);
     }
-    return { subtotal, tax, total: subtotal + tax };
+
+    // IVA = base acumulada por tarifa × tarifa, redondeado una sola vez
+    let tax = 0;
+    for (const [rate, base] of baseByRate) {
+      tax += round2((base * rate) / 100);
+    }
+
+    subtotal = round2(subtotal);
+    tax = round2(tax);
+    return { subtotal, tax, total: round2(subtotal + tax) };
   }
 
   // ===== Guardado =====
@@ -377,6 +400,7 @@ export class ReceiptFormDialog {
         if (installByProduct.has(pid) && installByProduct.get(pid) !== inst) {
           return n + `el producto ${l.product!.name} tiene precios de instalación distintos en el ingreso`;
         }
+
         installByProduct.set(pid, inst);
       }
     }
@@ -405,7 +429,8 @@ export class ReceiptFormDialog {
       paidSum += p.amount;
     }
 
-    if (paidSum > invoiceTotal + 0.001) {
+    // Comparación en centavos enteros (igual que el SRI)
+    if (Math.round(paidSum * 100) > Math.round(invoiceTotal * 100)) {
       return `Los pagos (${paidSum.toFixed(2)}) superan el total del ingreso (${invoiceTotal.toFixed(2)})`;
     }
 
