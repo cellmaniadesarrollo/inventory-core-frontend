@@ -11,6 +11,8 @@ import {
   SaleSearchResponse,
 } from '../types/sale-product.type';
 
+export type ReceiptPrintFormat = 'FULL' | 'MINIMAL' | 'WARRANTY';
+
 @Injectable({ providedIn: 'root' })
 export class SalesService {
   private readonly http = inject(HttpClient);
@@ -51,7 +53,12 @@ export class SalesService {
     return this.http.post<ReceiptListItem>(`${this.receiptsUrl}/returns`, body);
   }
 
-  printReceipt(id: string) {
-    return this.http.post<{ queued: boolean }>(`${this.receiptsUrl}/${id}/print`, {});
+  printReceipt(id: string, format: ReceiptPrintFormat = 'FULL') {
+    return this.http.post<{ queued: boolean }>(`${this.receiptsUrl}/${id}/print`, { format });
+  }
+
+  /** Dice si el recibo tiene productos Open Box / Original Open Box (para mostrar "Solo garantía"). */
+  receiptPrintOptions(id: string) {
+    return this.http.get<{ hasOpenBox: boolean }>(`${this.receiptsUrl}/${id}/print-options`);
   }
 }

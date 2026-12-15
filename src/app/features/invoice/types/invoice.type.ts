@@ -34,6 +34,12 @@ export interface DocumentItem {
   sourceId: string | null;
   linesCount: number;
   itemsCount: number;
+  isChecked: boolean;
+  checkedByName: string | null;
+  checkedAt: string | null;
+  checkNotes: string | null;
+  canCheck: boolean;
+  paymentMethods: string[];
 }
 
 export interface DocumentListQuery {
@@ -50,6 +56,7 @@ export interface DocumentListQuery {
   sortBy?: 'issueDate' | 'createdAt' | 'sequence' | 'total' | 'buyerName' | 'statusCode';
   sortDir?: 'ASC' | 'DESC';
   includeFilters?: boolean;
+  checkStatus?: 'PENDING' | 'CHECKED';
 }
 
 export interface FilterOption {
@@ -257,4 +264,11 @@ export interface PaymentMethodOption {
 
 export interface PaymentMethodListResponse {
   items: PaymentMethodOption[];
+}
+
+export type PaymentCheckDocType = 'INVOICE' | 'RECEIPT';
+export interface CheckPaymentRequest {
+  documentType: PaymentCheckDocType;
+  documentId: string;
+  notes?: string;
 }

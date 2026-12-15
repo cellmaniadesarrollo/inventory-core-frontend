@@ -1,0 +1,232 @@
+<section class="space-y-5">
+  <!-- Encabezado -->
+  <div class="pb-1">
+    <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-heading">Revisión de pagos</h2>
+    <p class="mt-0.5 text-xs sm:text-sm text-text-subtle">
+      @if (meta(); as m) {
+        @if (tab() === 'PENDING') {
+          <span class="font-semibold text-heading">{{ m.total }}</span>
+          {{ m.total === 1 ? 'documento pendiente' : 'documentos pendientes' }} de revisar.
+        } @else {
+          <span class="font-semibold text-heading">{{ m.total }}</span>
+          {{ m.total === 1 ? 'documento revisado' : 'documentos revisados' }}.
+        }
+      } @else {
+        Facturas autorizadas y recibos emitidos.
+      }
+    </p>
+  </div>
+
+  <!-- Avisos -->
+  @if (notice()) {
+    <p class="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300" role="status">
+      {{ notice() }}
+    </p>
+  }
+  @if (error()) {
+    <div class="flex items-center justify-between gap-3 rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-600 dark:text-red-400" role="alert">
+      <span>{{ error() }}</span>
+      <div class="flex gap-3">
+        <button type="button" (click)="reload()" class="font-semibold underline">Reintentar</button>
+        <button type="button" (click)="dismissError()" aria-label="Cerrar aviso">✕</button>
+      </div>
+    </div>
+  }
+
+  <!-- Pestañas + filtros -->
+  <div class="space-y-3.5 rounded-2xl border border-border/70 bg-surface/60 p-3.5 shadow-sm backdrop-blur-md sm:p-4">
+    <div class="flex flex-wrap items-center gap-2">
+      <button type="button" (click)="setTab('PENDING')" [attr.aria-pressed]="tab() === 'PENDING'"
+        class="rounded-full border px-4 py-1.5 text-xs font-semibold"
+        [class]="tab() === 'PENDING' ? 'border-transparent bg-primary text-white' : 'border-border text-body hover:bg-surface-hover'">
+        Pendientes
+      </button>
+      <button type="button" (click)="setTab('CHECKED')" [attr.aria-pressed]="tab() === 'CHECKED'"
+        class="rounded-full border px-4 py-1.5 text-xs font-semibold"
+        [class]="tab() === 'CHECKED' ? 'border-transparent bg-primary text-white' : 'border-border text-body hover:bg-surface-hover'">
+        Revisados
+      </button>
+
+      @if (hasActive()) {
+        <button type="button" (click)="clear()"
+          class="ml-auto inline-flex items-center gap-1.5 rounded-xl border border-primary/20 px-3 py-2 text-xs font-semibold text-primary transition-colors hover:bg-primary/10">
+          Limpiar filtros
+        </button>
+      }
+    </div>
+
+    <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+      <div class="relative col-span-2">
+        <label for="pc-search" class="mb-1 block text-[11px] font-medium uppercase tracking-wider text-text-subtle">Buscar</label>
+        <input id="pc-search" type="text" [formControl]="search" autocomplete="off"
+          placeholder="Cliente, cédula, número..." class="input-field py-2 pr-9 text-xs" />
+        @if (searchText()) {
+          <button type="button" (click)="clearSearch()" aria-label="Borrar búsqueda"
+            class="absolute bottom-0 right-3 flex h-9 items-center text-text-subtle hover:text-heading">✕</button>
+        }
+      </div>
+
+      <div>
+        <label for="pc-kind" class="mb-1 block text-[11px] font-medium uppercase tracking-wider text-text-subtle">Tipo</label>
+        <select id="pc-kind" class="input-field py-2 text-xs" (change)="setKind($any($event.target).value)">
+          <option value="" [selected]="!kind()">Facturas y recibos</option>
+          <option value="FACTURA" [selected]="kind() === 'FACTURA'">Solo facturas</option>
+          <option value="RECIBO" [selected]="kind() === 'RECIBO'">Solo recibos</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="pc-branch" class="mb-1 block text-[11px] font-medium uppercase tracking-wider text-text-subtle">Sucursal</label>
+        <select id="pc-branch" class="input-field py-2 text-xs" (change)="setBranch($any($event.target).value)">
+          <option value="">Todas</option>
+          @for (b of branches(); track b.id) {
+            <option [value]="b.id" [selected]="b.id === query().branchId">{{ b.name }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="col-span-2">
+        <label class="mb-1 block text-[11px] font-medium uppercase tracking-wider text-text-subtle">Rango de fechas</label>
+        <app-date-range-picker [formControl]="dateRange" placeholder="Desde — Hasta" />
+      </div>
+
+      <div class="col-span-2">
+        <label class="mb-1 block text-[11px] font-medium uppercase tracking-wider text-text-subtle">Orden por fecha de emisión</label>
+        <button type="button" (click)="toggleDir()"
+          class="flex h-9 w-full items-center justify-between rounded-xl border border-border bg-surface px-3 text-xs font-semibold hover:bg-surface-hover">
+          <span>{{ query().sortDir === 'ASC' ? 'Más antiguos primero' : 'Más recientes primero' }}</span>
+          <span>{{ query().sortDir === 'ASC' ? '↑' : '↓' }}</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lista -->
+  @if (!result()) {
+    @if (loading()) {
+      <div class="rounded-2xl border border-border/70 bg-surface/30 p-12 text-center text-body">
+        <div class="mb-2 inline-block h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent"></div>
+        <p class="text-sm">Cargando documentos...</p>
+      </div>
+    }
+  } @else {
+    @if (items().length === 0) {
+      <div class="rounded-2xl border border-border/70 bg-surface/30 px-6 py-14 text-center">
+        <p class="font-semibold text-heading">
+          {{ hasActive() ? 'Sin resultados' : tab() === 'PENDING' ? 'No hay pagos pendientes de revisar' : 'Aún no hay documentos revisados' }}
+        </p>
+        @if (hasActive()) {
+          <button type="button" (click)="clear()" class="mt-4 text-xs font-semibold text-primary hover:underline">
+            Limpiar filtros de búsqueda
+          </button>
+        }
+      </div>
+    } @else {
+      <div class="space-y-1 transition-opacity" [class.opacity-60]="loading()">
+        @for (d of items(); track d.kind + d.id) {
+          <article class="rounded-2xl border border-border/70 bg-surface/50 p-4 transition-all hover:bg-surface/80 hover:shadow-md">
+            <div class="grid grid-cols-2 items-center gap-x-4 gap-y-2 lg:grid-cols-[8rem_minmax(0,1.3fr)_minmax(0,1fr)_7rem_minmax(0,1fr)_auto]">
+
+              <div class="min-w-0">
+                <span class="inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold" [class]="kindClass(d)">{{ kindLabel(d) }}</span>
+                <p class="truncate font-mono text-xs font-semibold text-heading" [title]="d.number">{{ d.number }}</p>
+                @if (d.branchName) {
+                  <p class="truncate text-[10px] text-text-subtle">{{ d.branchName }}</p>
+                }
+              </div>
+
+              <div class="min-w-0">
+                <p class="truncate text-sm font-semibold text-heading" [title]="d.buyerName">{{ d.buyerName }}</p>
+                <p class="truncate text-xs text-text-subtle">{{ d.buyerIdNumber }}</p>
+              </div>
+
+              <div class="min-w-0 text-xs">
+                <p class="text-body">{{ date(d.issueDate) }} {{ time(d.createdAt) }}</p>
+                <p class="truncate text-text-subtle" [title]="d.createdByName ?? ''">{{ d.createdByName || 'Sin registro' }}</p>
+              </div>
+
+              <div class="min-w-0 text-right lg:text-left">
+                <p class="text-sm font-extrabold tabular-nums text-emerald-700 dark:text-emerald-300">{{ d.total }}</p>
+                <p class="truncate text-[10px] text-text-subtle" [title]="methodsLabel(d)">{{ methodsLabel(d) }}</p>
+              </div>
+
+              <div class="col-span-2 min-w-0 lg:col-span-1">
+                @if (d.isChecked) {
+                  <p class="truncate text-xs font-semibold text-emerald-700 dark:text-emerald-300">✔ {{ d.checkedByName }}</p>
+                  @if (d.checkedAt) {
+                    <p class="text-[10px] text-text-subtle">{{ date(d.checkedAt) }} {{ time(d.checkedAt) }}</p>
+                  }
+                  @if (d.checkNotes) {
+                    <p class="truncate text-[10px] text-text-subtle" [title]="d.checkNotes">{{ d.checkNotes }}</p>
+                  }
+                } @else {
+                  <span class="inline-block rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                    Pendiente
+                  </span>
+                }
+              </div>
+
+              <div class="col-span-2 flex items-center justify-end gap-2 lg:col-span-1">
+                @if (canPdf(d)) {
+                  <button type="button" class="rounded-lg p-1.5 text-primary hover:bg-surface-hover"
+                          title="Ver PDF" [attr.aria-label]="'Ver PDF de ' + d.number" (click)="pdfDoc.set(d)">
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M14 3H6v18h12V7z" /><path d="M14 3v4h4" /><path d="M9 13h6M9 17h6" />
+                    </svg>
+                  </button>
+                }
+                @if (d.canCheck) {
+                  <button type="button" (click)="openCheck(d)"
+                    class="btn-primary rounded-xl px-3 py-2 text-xs font-semibold">
+                    Marcar revisado
+                  </button>
+                }
+              </div>
+            </div>
+          </article>
+        }
+      </div>
+    }
+  }
+
+  <!-- Paginación -->
+  @if (meta(); as m) {
+    <div class="flex flex-col items-center justify-between gap-3 rounded-2xl border border-border/70 bg-surface/50 px-4 py-3 text-xs text-body shadow-xs sm:flex-row">
+      <p class="text-center text-text-subtle sm:text-left">
+        Mostrando del <span class="font-semibold text-heading">{{ from() }}</span> al
+        <span class="font-semibold text-heading">{{ to() }}</span> de
+        <span class="font-semibold text-heading">{{ m.total }}</span> resultados
+      </p>
+
+      <div class="flex flex-wrap items-center justify-center gap-3.5">
+        <label class="flex items-center gap-2 text-text-subtle">
+          Filas
+          <select class="input-field w-auto px-2 py-1 text-xs" (change)="setLimit($any($event.target).value)" aria-label="Filas por página">
+            @for (l of limits; track l) {
+              <option [value]="l" [selected]="l === m.limit">{{ l }}</option>
+            }
+          </select>
+        </label>
+
+        <div class="flex items-center gap-1">
+          <button type="button" (click)="goTo(1)" [disabled]="m.page <= 1"
+            class="flex h-8 w-8 items-center justify-center rounded-lg border border-border hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-30"
+            aria-label="Primera página">«</button>
+          <button type="button" (click)="goTo(m.page - 1)" [disabled]="m.page <= 1"
+            class="h-8 rounded-lg border border-border px-2.5 text-xs font-medium hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-30">Ant.</button>
+          <span class="px-1.5 font-medium text-text-subtle">Pág. {{ m.page }} / {{ m.totalPages || 1 }}</span>
+          <button type="button" (click)="goTo(m.page + 1)" [disabled]="m.page >= m.totalPages"
+            class="h-8 rounded-lg border border-border px-2.5 text-xs font-medium hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-30">Sig.</button>
+          <button type="button" (click)="goTo(m.totalPages)" [disabled]="m.page >= m.totalPages"
+            class="flex h-8 w-8 items-center justify-center rounded-lg border border-border hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-30"
+            aria-label="Última página">»</button>
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (pdfDoc(); as p) {
+    <app-pdf-preview-dialog [documentId]="p.id" [number]="p.number" (closed)="pdfDoc.set(null)" />
+  }
+</section>
