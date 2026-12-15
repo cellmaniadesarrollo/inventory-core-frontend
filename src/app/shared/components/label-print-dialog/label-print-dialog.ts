@@ -3,9 +3,18 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { LabelsService } from '../../services/labels.service';
 import { PRINTERS, PrinterType } from '../../types/label.types';
 
+export interface LabelPrintItem {
+  lotId: string;
+  cant: number;
+  label?: string;          // nombre del producto
+  sku?: string | null;
+  models?: string;         // "Samsung A54, Apple iPhone 12"
+  lotCode?: number | null;   // NUEVO
+}
+
 export interface LabelPrintDialogData {
-  items: { lotId: string; cant: number; label?: string }[];
-  printer?: PrinterType; // impresora preseleccionada (por defecto ZEBRA)
+  items: LabelPrintItem[];
+  printer: PrinterType;    // ya no se elige aquí
 }
 
 type RowStatus = 'pending' | 'ok' | 'error';
@@ -13,10 +22,13 @@ type RowStatus = 'pending' | 'ok' | 'error';
 interface Row {
   lotId: string;
   label: string;
+  sku: string | null;
+  models: string;
   cant: number;
   selected: boolean;
   status: RowStatus;
   message: string | null;
+  lotCode: number | null;    // NUEVO
 }
 
 const MAX_ITEMS = 50;
@@ -32,18 +44,23 @@ export class LabelPrintDialog {
   private readonly dialogRef = inject(DialogRef<void>);
   private readonly input = inject<LabelPrintDialogData>(DIALOG_DATA);
 
-  readonly printers = PRINTERS;
   readonly printer = signal<PrinterType>(this.input.printer ?? 'ZEBRA');
+  readonly printerLabel = computed(
+    () => PRINTERS.find(p => p.value === this.printer())?.label ?? this.printer(),
+  );
   readonly printing = signal(false);
   readonly error = signal<string | null>(null);
   readonly rows = signal<Row[]>(
     this.input.items.map(i => ({
       lotId: i.lotId,
       label: i.label ?? i.lotId,
+      sku: i.sku ?? null,
+      models: i.models ?? '',
       cant: i.cant,
       selected: true,
       status: 'pending' as RowStatus,
       message: null,
+      lotCode: i.lotCode ?? null,
     })),
   );
 
@@ -58,8 +75,6 @@ export class LabelPrintDialog {
     const s = this.selectable();
     return s.length > 0 && s.every(r => r.selected);
   });
-
-  setPrinter(v: string) { this.printer.set(v as PrinterType); }
 
   toggle(index: number) {
     this.rows.update(list => list.map((r, i) => (i === index ? { ...r, selected: !r.selected } : r)));

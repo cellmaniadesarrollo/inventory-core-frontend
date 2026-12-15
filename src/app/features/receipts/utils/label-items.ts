@@ -8,6 +8,9 @@ export function buildLabelItems(d: ReceiptDetail): LabelPrintDialogData['items']
         .map(l => ({
             lotId: l.lot!.id,
             cant: l.quantity,
-            label: `${l.product?.name ?? 'Producto'} · Lote #${l.lot!.code}`,
+            label: l.product?.name ?? 'Producto',
+            sku: l.product?.sku ?? null,
+            models: (l.product?.models ?? []).map(m => `${m.brand} ${m.name}`).join(', '),
+            lotCode: l.lot!.code,
         }));
 }
