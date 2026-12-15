@@ -7,6 +7,7 @@ import { CatalogCreateDialog } from '../catalog-create-dialog/catalog-create-dia
 import { SearchSelect } from '../../../../shared/components/search-select/search-select';
 import { AuthService } from '../../../../core/services/auth.service';
 import { ACCESS } from '../../../../core/constants/groups';
+import { ConfirmService } from '../../../../shared/services/confirm.service';
 
 export interface SelectedSpec {
   specDefinitionId: string;
@@ -25,6 +26,7 @@ export class SpecPicker {
   private readonly dialog = inject(Dialog);
   private readonly service = inject(CatalogsService);
   private readonly auth = inject(AuthService);
+  private readonly confirmService = inject(ConfirmService);
 
   readonly catalog = input.required<SpecOption[]>();
   readonly selected = model<SelectedSpec[]>([]);
@@ -100,16 +102,22 @@ export class SpecPicker {
   removeFromCatalog(spec: SpecOption, e: Event) {
     e.stopPropagation();
     if (!this.canManageCatalog()) return;
-    if (!confirm(`¿Eliminar la especificación "${spec.name}"?`)) return;
 
-    this.error.set(null);
-    this.service.remove('specs', spec.id).subscribe({
-      next: () => {
+    this.confirmService
+      .confirm({
+        title: 'Eliminar especificación',
+        message: `¿Eliminar la especificación "${spec.name}"?`,
+        detail: 'Esta acción no se puede deshacer. Si está en uso, no se podrá eliminar.',
+        confirmLabel: 'Sí, eliminar',
+        loadingLabel: 'Eliminando...',
+        successLabel: 'Eliminada',
+        action: () => this.service.remove('specs', spec.id),
+      })
+      .subscribe(ok => {
+        if (!ok) return;
         this.list.update(l => l.filter(x => x.id !== spec.id));
         this.remove(spec.id);
         if (this.specControl.value === spec.id) this.specControl.setValue(null);
-      },
-      error: err => this.error.set(err?.error?.message ?? 'No se pudo eliminar'),
-    });
+      });
   }
 }
