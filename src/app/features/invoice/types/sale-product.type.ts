@@ -28,6 +28,7 @@ export type SaleSearchProduct = {
   brands: string[];
   models: { id: number; name: string; brand: string; technicalCodes: string[] }[];
   imageUrl: string | null;
+  specsText?: string | null;
 };
 
 export type SaleSearchUnit = {
@@ -138,4 +139,10 @@ export interface CreateReturnRequest {
   relatedReceiptId: string;
   issueDate: string; // YYYY-MM-DD
   lines: { sourceLineId: string; quantity: number }[];
+}
+
+export interface SaleUnit {
+  unitId: string;
+  serial: string;
+  serials?: string[];
 }
