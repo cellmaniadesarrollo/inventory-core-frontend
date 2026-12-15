@@ -256,10 +256,16 @@
         }
 @if (printableLines().length) {
 <div class="flex justify-end">
-  <button type="button" (click)="openLabels()" [disabled]="voided()"
-    class="cursor-pointer rounded-xl border border-border bg-surface px-3.5 py-1.5 text-xs font-semibold text-body transition-colors hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-50">
-    Imprimir etiquetas
-  </button>
+  <div class="flex items-center gap-2 rounded-xl border border-dashed border-primary/30 bg-primary/5 px-2.5 py-1.5 dark:bg-primary/10">
+    <span class="text-[11px] font-semibold text-primary">Imprimir etiquetas</span>
+    @for (p of printerButtons; track p.v) {
+    <button type="button" (click)="openLabels(p.v)" [disabled]="voided()"
+      [attr.title]="'Imprimir etiquetas en ' + p.l"
+      class="cursor-pointer rounded-lg border border-border bg-surface px-2.5 py-1 text-xs font-semibold text-heading shadow-2xs transition-colors hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-40">
+      {{ p.l }}
+    </button>
+    }
+  </div>
 </div>
 }
         @for (l of d.lines; track l.id) {

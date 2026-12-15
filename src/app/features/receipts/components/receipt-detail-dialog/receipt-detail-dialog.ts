@@ -27,6 +27,7 @@ import {
 } from '../../types/receipt.types';
 import { buildLabelItems } from '../../utils/label-items';
 import { PaymentDialogData, PaymentStatusDialog } from '../payment-status-dialog/payment-status-dialog';
+import { PrinterType } from '../../../../shared/types/label.types';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',
@@ -107,7 +108,10 @@ export class ReceiptDetailDialog {
   private readonly dialog = inject(Dialog);
   private readonly input = inject<{ id: string }>(DIALOG_DATA);
   private readonly sanitizer = inject(DomSanitizer);
-
+  readonly printerButtons: { v: PrinterType; l: string }[] = [
+    { v: 'DYMO', l: 'Dymo' },
+    { v: 'ZEBRA', l: 'Zebra' },
+  ];
   readonly tabs = TABS;
   readonly detail = signal<ReceiptDetail | null>(null);
   readonly loading = signal(true);
@@ -306,14 +310,14 @@ export class ReceiptDetailDialog {
     });
   }
 
-  openLabels() {
+  openLabels(printer: PrinterType) {
     const d = this.detail();
     if (!d || this.voided()) return;
     const items = buildLabelItems(d);
     if (!items.length) return;
 
     this.dialog.open<void, LabelPrintDialogData>(LabelPrintDialog, {
-      data: { items },
+      data: { items, printer },
       width: '36rem',
       maxWidth: '95vw',
       autoFocus: 'first-tabbable',

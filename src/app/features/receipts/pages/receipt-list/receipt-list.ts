@@ -67,6 +67,7 @@ const FALLBACK_SORT: LabeledOption<ReceiptSortBy>[] = [
   templateUrl: './receipt-list.html',
 })
 export class ReceiptList {
+  readonly retrying = signal(false);
   private readonly dialog = inject(Dialog);
   private readonly api = inject(ReceiptsService);
   private readonly sanitizer = inject(DomSanitizer);
@@ -85,8 +86,12 @@ export class ReceiptList {
   readonly printingKey = signal<string | null>(null);
 
   /** Etiquetas del último ingreso creado que no salieron, para reintentar */
-  readonly printRetry = signal<{ code: number | undefined; printer: PrinterType; items: ReceiptPrintItem[] } | null>(null);
-
+  readonly printRetry = signal<{
+    id: string;
+    code: number | undefined;
+    printer: PrinterType;
+    items: ReceiptPrintItem[];
+  } | null>(null);
   // Filtros que devuelve el backend en la primera carga
   readonly filters = signal<ReceiptListFilters | null>(null);
   readonly statusOptions = computed(() => this.filters()?.statuses ?? []);
@@ -355,7 +360,7 @@ export class ReceiptList {
         this.flash(`Ingreso registrado${code}`);
         const failed = p.items.filter(i => !i.ok);
         if (failed.length) {
-          this.printRetry.set({ code: receipt.code, printer: p.printer, items: failed });
+          this.printRetry.set({ id: receipt.id, code: receipt.code, printer: p.printer, items: failed });
         } else {
           this.error.set(
             `Ingreso registrado${code}, pero no se pudo preparar la impresión${p.message ? ': ' + p.message : ''}. ` +
@@ -369,16 +374,37 @@ export class ReceiptList {
 
   retryPrint() {
     const r = this.printRetry();
-    if (!r) return;
-    this.dialog
-      .open<void, LabelPrintDialogData>(LabelPrintDialog, {
-        data: {
-          printer: r.printer,
-          items: r.items.map(i => ({ lotId: i.lotId, cant: i.cant, label: `Línea ${i.lineIndex + 1}` })),
-        },
-        width: '36rem', maxWidth: '95vw', autoFocus: 'first-tabbable', disableClose: true,
-      })
-      .closed.subscribe(() => this.printRetry.set(null));
+    if (!r || this.retrying()) return;
+
+    this.retrying.set(true);
+    this.api.getOne(r.id).subscribe({
+      next: d => {
+        this.retrying.set(false);
+        const failedLots = new Set(r.items.map(i => i.lotId));
+        const cantByLot = new Map(r.items.map(i => [i.lotId, i.cant]));
+
+        const items = buildLabelItems(d)
+          .filter(i => failedLots.has(i.lotId))
+          .map(i => ({ ...i, cant: cantByLot.get(i.lotId) ?? i.cant }));
+
+        if (!items.length) {
+          this.error.set('No se encontraron las líneas pendientes de imprimir.');
+          return;
+        }
+
+        this.dialog
+          .open<void, LabelPrintDialogData>(LabelPrintDialog, {
+            data: { printer: r.printer, items },
+            width: '36rem', maxWidth: '95vw', autoFocus: 'first-tabbable', disableClose: true,
+          })
+          .closed.subscribe(() => this.printRetry.set(null));
+      },
+      error: err => {
+        this.retrying.set(false);
+        const msg = err?.error?.message;
+        this.error.set(Array.isArray(msg) ? msg.join(', ') : (msg ?? 'No se pudo cargar el ingreso para reintentar.'));
+      },
+    });
   }
 
   dismissRetry() { this.printRetry.set(null); }
