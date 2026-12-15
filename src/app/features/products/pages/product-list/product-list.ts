@@ -51,6 +51,79 @@ const FALLBACK_STOCK: ListOption[] = [
   { value: 'OK', label: 'Con stock' },
 ];
 
+// ===== Colores pastel para chips de calidad / condición =====
+// Clases completas (literales) para que Tailwind las detecte.
+const TONES = {
+  sky: 'bg-sky-100 text-sky-700 ring-1 ring-sky-300/60 dark:bg-sky-500/20 dark:text-sky-200 dark:ring-sky-400/30',
+  slate: 'bg-slate-100 text-slate-700 ring-1 ring-slate-300/60 dark:bg-slate-500/20 dark:text-slate-200 dark:ring-slate-400/30',
+  violet: 'bg-violet-100 text-violet-700 ring-1 ring-violet-300/60 dark:bg-violet-500/20 dark:text-violet-200 dark:ring-violet-400/30',
+  orange: 'bg-orange-100 text-orange-700 ring-1 ring-orange-300/60 dark:bg-orange-500/20 dark:text-orange-200 dark:ring-orange-400/30',
+  indigo: 'bg-indigo-100 text-indigo-700 ring-1 ring-indigo-300/60 dark:bg-indigo-500/20 dark:text-indigo-200 dark:ring-indigo-400/30',
+  lime: 'bg-lime-100 text-lime-700 ring-1 ring-lime-300/60 dark:bg-lime-500/20 dark:text-lime-200 dark:ring-lime-400/30',
+  fuchsia: 'bg-fuchsia-100 text-fuchsia-700 ring-1 ring-fuchsia-300/60 dark:bg-fuchsia-500/20 dark:text-fuchsia-200 dark:ring-fuchsia-400/30',
+  pink: 'bg-pink-100 text-pink-700 ring-1 ring-pink-300/60 dark:bg-pink-500/20 dark:text-pink-200 dark:ring-pink-400/30',
+  teal: 'bg-teal-100 text-teal-700 ring-1 ring-teal-300/60 dark:bg-teal-500/20 dark:text-teal-200 dark:ring-teal-400/30',
+  amber: 'bg-amber-100 text-amber-700 ring-1 ring-amber-300/60 dark:bg-amber-500/20 dark:text-amber-200 dark:ring-amber-400/30',
+  cyan: 'bg-cyan-100 text-cyan-700 ring-1 ring-cyan-300/60 dark:bg-cyan-500/20 dark:text-cyan-200 dark:ring-cyan-400/30',
+  emerald: 'bg-emerald-100 text-emerald-700 ring-1 ring-emerald-300/60 dark:bg-emerald-500/20 dark:text-emerald-200 dark:ring-emerald-400/30',
+  yellow: 'bg-yellow-100 text-yellow-700 ring-1 ring-yellow-300/60 dark:bg-yellow-500/20 dark:text-yellow-200 dark:ring-yellow-400/30',
+  rose: 'bg-rose-100 text-rose-700 ring-1 ring-rose-300/60 dark:bg-rose-500/20 dark:text-rose-200 dark:ring-rose-400/30',
+  blue: 'bg-blue-100 text-blue-700 ring-1 ring-blue-300/60 dark:bg-blue-500/20 dark:text-blue-200 dark:ring-blue-400/30',
+} as const;
+type Tone = keyof typeof TONES;
+const TONE_NAMES = Object.keys(TONES) as Tone[];
+
+// Colores FIJOS de lo que ya existe en la base de datos
+const QUALITY_TONES: Record<string, Tone> = {
+  INCELL: 'sky',
+  GENERICO: 'slate',
+  OLED: 'violet',
+  COPIA: 'orange',
+  OLED_ORIGINAL: 'indigo',
+  BUENA: 'lime',
+  AAA: 'fuchsia',
+  AMOLED: 'pink',
+  ORIGINAL_CELL: 'teal',
+  ECONOMICO: 'amber',
+  ORIGINAL_EQUIPO: 'cyan',
+  ORIGINAL: 'emerald',
+  OPEN_BOX: 'yellow',
+  REFORZADO_ANTI_GOLPE: 'rose',
+  REFURBISHED: 'blue',
+};
+
+const CONDITION_TONES: Record<string, Tone> = {
+  NEW: 'emerald',
+  NUEVO: 'emerald',
+  REMANUFACTURED: 'sky',
+  REMANUFACTURADO: 'sky',
+  USED: 'amber',
+  USADO: 'amber',
+  RECOVERED: 'violet',
+  RECUPERADO: 'violet',
+};
+
+// "OLED - ORIGINAL" → "OLED_ORIGINAL", "GENÉRICO" → "GENERICO"
+const normalizeKey = (v: string): string =>
+  v
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, '_')
+    .replace(/^_|_$/g, '');
+
+// Hash estable: un valor nuevo siempre cae en el mismo color
+function toneFor(item: { code?: string | null; name: string }, fixed: Record<string, Tone>): string {
+  const byName = normalizeKey(item.name);
+  const byCode = item.code ? normalizeKey(item.code) : '';
+  const known = fixed[byName] ?? fixed[byCode];
+  if (known) return TONES[known];
+
+  let hash = 0;
+  for (const ch of byName) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  return TONES[TONE_NAMES[hash % TONE_NAMES.length]];
+}
+
 @Component({
   selector: 'app-product-list',
   imports: [ReactiveFormsModule],
@@ -351,6 +424,14 @@ export class ProductList {
 
   usageClass(code: string): string {
     return this.USAGE_CLASSES[code] ?? 'bg-cyan-500/15 text-cyan-700 ring-1 ring-cyan-500/30 dark:text-cyan-300';
+  }
+
+  qualityClass(q: { code?: string | null; name: string }): string {
+    return toneFor(q, QUALITY_TONES);
+  }
+
+  conditionClass(c: { code?: string | null; name: string }): string {
+    return toneFor(c, CONDITION_TONES);
   }
 
   openDetail(id: string) {

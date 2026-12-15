@@ -333,21 +333,26 @@
                         } @else {
                         <!-- ========== MODO EDICIÓN ========== -->
                         <div class="space-y-2 rounded-lg bg-primary-soft/30 p-2 ring-1 ring-primary/40">
+                            @if (f.kind !== 'select') {
                             <span class="text-[11px] font-medium text-text-subtle">{{ f.label }}</span>
+                            }
                             @if (f.help) {
                             <p class="text-[11px] text-text-subtle">{{ f.help }}</p>
                             }
 
                             @switch (f.kind) {
                             @case ('select') {
-                            <select class="input-field" [value]="draft()" (change)="setDraft($any($event.target).value)">
-                                @if (f.key !== 'name' && f.key !== 'condition') {
-                                <option value="">Sin {{ f.key === 'color' ? 'color' : 'calidad' }}</option>
-                                }
-                                @for (o of selectOptions(f.key); track o.id) {
-                                <option [value]="o.id" [selected]="o.id === draft()">{{ o.name }}</option>
-                                }
-                            </select>
+                            @if (options()) {
+                            <app-catalog-field
+                              [catalog]="catalogOf(f.key)"
+                              [label]="f.label"
+                              [placeholder]="placeholderFor(f.key)"
+                              [items]="selectOptions(f.key)"
+                              [control]="catalogControl"
+                            />
+                            } @else {
+                            <p class="text-sm text-body">Cargando opciones...</p>
+                            }
                             }
                             @case ('text') {
                             <input class="input-field" [value]="draft()"

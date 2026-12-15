@@ -239,10 +239,11 @@
 
             @if (p.quality) {
             <span
-              class="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-500 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-white shadow-md shadow-violet-500/30">
+              class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide"
+              [class]="qualityClass(p.quality)"
+              title="Calidad">
               <svg class="h-3 w-3" fill="currentColor" viewBox="0 0 24 24">
-                <path
-                  d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4L12 2z" />
+                <path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4L12 2z" />
               </svg>
               {{ p.quality.name }}
             </span>
@@ -250,7 +251,9 @@
 
             @if (p.condition) {
             <span
-              class="inline-flex items-center gap-1 rounded-full bg-sky-500 px-2.5 py-1 text-[11px] font-bold text-white shadow-md shadow-sky-500/30">
+              class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold"
+              [class]="conditionClass(p.condition)"
+              title="Condición">
               <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
               </svg>
@@ -431,7 +434,8 @@
 
                 @if (p.quality) {
                 <span
-                  class="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-500 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-white shadow-md shadow-violet-500/30"
+                  class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide"
+                  [class]="qualityClass(p.quality)"
                   title="Calidad">
                   <svg class="h-3 w-3" fill="currentColor" viewBox="0 0 24 24">
                     <path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4L12 2z" />
@@ -442,7 +446,8 @@
 
                 @if (p.condition) {
                 <span
-                  class="inline-flex items-center gap-1 rounded-full bg-sky-500 px-2.5 py-1 text-[11px] font-bold text-white shadow-md shadow-sky-500/30"
+                  class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold"
+                  [class]="conditionClass(p.condition)"
                   title="Condición">
                   <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
