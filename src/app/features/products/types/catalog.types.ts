@@ -1,4 +1,4 @@
-export type CatalogKey = 'types' | 'colors' | 'qualities' | 'names' | 'usages' | 'specs';
+export type CatalogKey = 'types' | 'colors' | 'qualities' | 'names' | 'usages' | 'specs' | 'conditions';
 
 export interface CatalogItem {
     id: string;

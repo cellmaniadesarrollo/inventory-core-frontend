@@ -83,6 +83,20 @@
             />
           </div>
 
+          <!-- Condición -->
+          <div>
+            <app-catalog-field
+              catalog="conditions"
+              label="Condición *"
+              placeholder="Buscar condición..."
+              [items]="data()!.conditions"
+              [control]="form.controls.conditionId"
+            />
+            @if (form.controls.conditionId.touched && form.controls.conditionId.invalid) {
+              <p class="mt-1 text-xs text-red-500">Selecciona una condición</p>
+            }
+          </div>
+
           <!-- Modelos compatibles (debajo de color y calidad) -->
           <div class="space-y-2 sm:col-span-2">
             <div class="flex items-baseline justify-between">
