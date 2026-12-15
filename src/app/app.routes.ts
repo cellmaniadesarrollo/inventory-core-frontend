@@ -27,6 +27,13 @@ export const routes: Routes = [
                 loadChildren: () => import('./features/invoice/invoices.routes').then((m) => m.INVOICES_ROUTES),
             },
             {
+                path: 'revision-pagos',
+                canActivate: [roleGuard],
+                data: { roles: ACCESS.paymentChecks },
+                loadChildren: () =>
+                    import('./features/payment-checks/payment-checks.routes').then(m => m.PAYMENT_CHECKS_ROUTES),
+            },
+            {
                 path: 'productos',
                 canActivate: [roleGuard],
                 data: { roles: ACCESS.products },
