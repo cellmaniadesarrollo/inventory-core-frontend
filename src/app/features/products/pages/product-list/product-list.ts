@@ -22,7 +22,7 @@ import { ImageLightboxDialog, LightboxData } from '../../../../shared/components
 import { StockVoucherCreated, StockVoucherFormDialogData } from '../../../stock-vouchers/types/stock-voucher.types';
 import { StockVoucherFormDialog } from '../../../stock-vouchers/components/stock-voucher-form-dialog/stock-voucher-form-dialog';
 
-const FILTER_KEYS = ['productTypeId', 'kind', 'usageId', 'qualityId', 'trackingMode', 'stockStatus'] as const;
+const FILTER_KEYS = ['productTypeId', 'kind', 'usageId', 'qualityId', 'conditionId', 'trackingMode', 'stockStatus'] as const;
 type FilterKey = (typeof FILTER_KEYS)[number];
 
 interface FilterField {
@@ -92,6 +92,7 @@ export class ProductList {
     stockStatus: [''],
     specDefinitionId: [''],
     specValue: [''],
+    conditionId: [''],
   });
 
   readonly searchText = toSignal(this.search.valueChanges, { initialValue: '' });
@@ -147,6 +148,7 @@ export class ProductList {
         empty: 'Todos',
         options: toOpts(lf?.stockStatuses ?? FALLBACK_STOCK),
       },
+      { key: 'conditionId', label: 'Condición', empty: 'Todas', options: lf?.conditions ?? [] },
     ];
   });
 
