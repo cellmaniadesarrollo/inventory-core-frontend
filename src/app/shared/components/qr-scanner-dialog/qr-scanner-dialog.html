@@ -1,6 +1,20 @@
 <div class="surface-card w-full space-y-3 rounded-2xl p-4">
   <h2 class="text-base font-semibold text-heading">Escanear QR</h2>
 
+  @if (cameras().length > 1) {
+    <label class="block space-y-1">
+      <span class="text-sm font-semibold text-text">Cámara</span>
+      <select #cameraSelect (change)="selectCamera(cameraSelect.value)"
+        class="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-text">
+        @for (camera of cameras(); track camera.deviceId; let i = $index) {
+          <option [value]="camera.deviceId" [selected]="camera.deviceId === selectedId()">
+            {{ camera.label || 'Cámara ' + (i + 1) }}
+          </option>
+        }
+      </select>
+    </label>
+  }
+
   <video #video class="w-full rounded-xl bg-black" playsinline muted></video>
 
   @if (error()) {
