@@ -494,4 +494,8 @@ export class ProductList {
       ? min.toFixed(2)
       : `${min.toFixed(2)} – ${max.toFixed(2)}`;
   }
+  // Muestra la clase solo si dice algo distinto al nombre del tipo
+  showKind(p: { kind: string; type: { name: string } }): boolean {
+    return normalizeKey(this.kindLabel(p.kind)) !== normalizeKey(p.type.name);
+  }
 }

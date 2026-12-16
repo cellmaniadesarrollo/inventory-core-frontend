@@ -271,6 +271,7 @@ export interface ReceiptListItem {
     products: ReceiptListProduct[];         // NUEVO
     createdAt: string;
     createdById: string;
+    createdBy: { id: string; name: string; username: string } | null;
     verifiedAt: string | null;
 }
 
