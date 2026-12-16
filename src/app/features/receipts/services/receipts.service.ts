@@ -41,9 +41,7 @@ export class ReceiptsService {
         const fd = new FormData();
         fd.append('data', JSON.stringify(body));
 
-        if (files.document) {
-            fd.append(DOCUMENT_FIELD, files.document);
-        }
+        files.documents.forEach(f => fd.append(DOCUMENT_FIELD, f));
 
         // Fotos por línea → photos_0, photos_1, ...
         files.lineImages.forEach((imgs, i) => {
@@ -90,5 +88,33 @@ export class ReceiptsService {
             `${environment.apiUrl}/sri/access-key/preview`,
             { accessKey },
         );
+    }
+    updateHeader(id: string, body: Record<string, unknown>) {
+        return this.http.patch<Receipt>(`${this.base}/${id}/header`, body);
+    }
+    addDocuments(id: string, files: File[]) {
+        const fd = new FormData();
+        files.forEach(f => fd.append(DOCUMENT_FIELD, f));
+        return this.http.post<Receipt>(`${this.base}/${id}/documents`, fd);
+    }
+    removeDocument(id: string, attachmentId: string) {
+        return this.http.delete<Receipt>(`${this.base}/${id}/documents/${attachmentId}`);
+    }
+    addLine(id: string, body: Record<string, unknown>) {
+        return this.http.post<Receipt>(`${this.base}/${id}/lines`, body);
+    }
+    updateLine(id: string, lineId: string, body: Record<string, unknown>) {
+        return this.http.patch<Receipt>(`${this.base}/${id}/lines/${lineId}`, body);
+    }
+    removeLine(id: string, lineId: string) {
+        return this.http.delete<Receipt>(`${this.base}/${id}/lines/${lineId}`);
+    }
+    addLinePhotos(id: string, lineId: string, files: File[]) {
+        const fd = new FormData();
+        files.forEach(f => fd.append(photosField(0), f));   // el backend espera photos_0
+        return this.http.post<Receipt>(`${this.base}/${id}/lines/${lineId}/photos`, fd);
+    }
+    removeLinePhoto(id: string, lineId: string, attachmentId: string) {
+        return this.http.delete<Receipt>(`${this.base}/${id}/lines/${lineId}/photos/${attachmentId}`);
     }
 }
