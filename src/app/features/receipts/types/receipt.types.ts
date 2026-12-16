@@ -1,6 +1,8 @@
 import { PrinterType } from '../../../shared/types/label.types';
 import { PaginationMeta, Supplier, SupplierDraft, SupplierNewDataResponse } from '../../suppliers/types/supplier.types';
 
+export const MAX_RECEIPT_DOCUMENTS = 4;
+
 /** Lo mínimo del proveedor que necesita el formulario (lo cumplen Supplier y SupplierListItem) */
 export type SupplierOption = Pick<
     Supplier,
@@ -221,7 +223,7 @@ export const RECEIPT_FIELDS = {
 } as const;
 
 export interface ReceiptFiles {
-    document: File | null;
+    documents: File[];
     lineImages: File[][];           // mismo orden que `lines` → photos_0, photos_1...
     proofs?: (File | null)[];      // mismo orden que `payments` → proof_0, proof_1...
 }
@@ -238,11 +240,14 @@ export interface ReceiptListProduct {
     models: ProductModelRef[];
 }
 
+// Listado: ahora cada documento trae id y viene como arreglo
 export interface ReceiptListDocument {
+    id: string;
     url: string;             // firmada, válida 30 min
     mimeType: string;
     originalName: string;
 }
+
 export interface ReceiptListItem {
     id: string;
     code: number;
@@ -261,7 +266,8 @@ export interface ReceiptListItem {
     linesCount: number;
     unitsCount: number;
     hasDocument: boolean;
-    document: ReceiptListDocument | null;   // NUEVO
+    documents: ReceiptListDocument[];
+    document: ReceiptListDocument | null;   // compat, quitar cuando el listado use `documents`
     products: ReceiptListProduct[];         // NUEVO
     createdAt: string;
     createdById: string;
@@ -389,6 +395,7 @@ export interface ReceiptDetailLine {
     } | null;
     units?: { id: string; status: string; serials: string[] }[];
     photos?: ReceiptFile[];
+    edit: { frozen: boolean; reason: string | null };
 }
 
 export interface ReceiptHistoryEntry {
@@ -442,10 +449,13 @@ export interface ReceiptDetail {
         voidedAt: string | null;
         voidReason: string | null;
     };
+    documents: ReceiptFile[];
     document: ReceiptFile | null;
     lines: ReceiptDetailLine[];
     unitsTruncated: boolean;
     history: ReceiptHistoryEntry[];
+    updatedAt: string;
+    canEdit: boolean;
 }
 
 export interface AccessKeyInfo {
