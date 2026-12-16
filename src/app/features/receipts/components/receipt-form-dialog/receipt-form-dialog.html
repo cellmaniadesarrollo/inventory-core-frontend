@@ -66,13 +66,13 @@
             [formControl]="form.controls.notes"></textarea>
         </div>
 
-        <div class="sm:col-span-3">
-          <label class="mb-1 block text-[11px] font-medium uppercase tracking-wider text-text-subtle">
-            Documento escaneado o foto (opcional)
-          </label>
-          <app-image-upload [(files)]="documentFiles" [multiple]="false" [accept]="docAccept" [maxSizeMb]="10"
-            label="Arrastra la factura o proforma aquí" />
-        </div>
+<div class="sm:col-span-3">
+  <label class="mb-1 block text-[11px] font-medium uppercase tracking-wider text-text-subtle">
+    Documentos escaneados o fotos (opcional, máx. {{ maxDocs }})
+  </label>
+  <app-image-upload [(files)]="documentFiles" [multiple]="true" [max]="maxDocs" [accept]="docAccept"
+    [maxSizeMb]="10" label="Arrastra la factura o proforma aquí" />
+</div>
       </div>
     </section>
 
