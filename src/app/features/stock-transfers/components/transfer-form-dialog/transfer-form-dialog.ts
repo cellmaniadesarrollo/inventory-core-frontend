@@ -1,13 +1,16 @@
 import { DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { Dialog, DialogRef } from '@angular/cdk/dialog';
+import { map, Observable } from 'rxjs';
 import { Autocomplete } from '../../../../shared/components/autocomplete/autocomplete';
 import { ImageUpload } from '../../../../shared/components/image-upload/image-upload';
+import { QrScannerDialog } from '../../../../shared/components/qr-scanner-dialog/qr-scanner-dialog';
+import { ScannedLabel } from '../../../../shared/utils/qr-label';
 import { CreateTransferRequest, CreateTransferResponse, TransferLot, TransferNewDataResponse } from '../../types/stock-transfer.types';
 import { ProductOption } from '../../../receipts/types/receipt.types';
-import { DialogRef } from '@angular/cdk/dialog';
 import { StockTransfersService } from '../../services/stock-transfers.service';
-import { map, Observable } from 'rxjs';
+
 interface Pick { lot: TransferLot; quantity: number | null; unitIds: string[] }
 interface FormLine {
   product: ProductOption;
@@ -15,7 +18,10 @@ interface FormLine {
   loadError: string | null;
   picks: Pick[];
   images: File[];
+  lockedCodes: number[];      // números de lote fijados por QR; vacío = sin bloqueo
+  lockWarning: string | null; // aviso si el lote escaneado no tiene stock / no existe
 }
+
 @Component({
   imports: [ReactiveFormsModule, DatePipe, Autocomplete, ImageUpload],
   selector: 'app-transfer-form-dialog',
@@ -24,6 +30,7 @@ interface FormLine {
 })
 export class TransferFormDialog {
   private readonly dialogRef = inject(DialogRef<CreateTransferResponse>);
+  private readonly dialog = inject(Dialog);
   private readonly api = inject(StockTransfersService);
 
   /** Una vez al abrir; se reutiliza en reintentos */
@@ -59,15 +66,59 @@ export class TransferFormDialog {
     this.lines.update(list => list.map((l, k) => (k === i ? fn(l) : l)));
   }
 
-  // ===== Productos y lotes =====
-  addProduct(p: ProductOption) {
-    this.showProductSearch.set(false);
-    if (this.lines().some(l => l.product.id === p.id)) {
-      this.error.set('Ese producto ya está en la transferencia');
+  // ===== Escáner QR =====
+  scan() {
+    this.dialog.open<ScannedLabel>(QrScannerDialog).closed.subscribe(r => {
+      if (r) this.onScanned(r);
+    });
+  }
+
+  private onScanned(label: ScannedLabel) {
+    this.error.set(null);
+
+    const lotCode = Number(label.batch);
+    if (!Number.isInteger(lotCode) || lotCode < 1) {
+      this.error.set(`El número de lote del QR no es válido: "${label.batch}"`);
       return;
     }
+
+    const sku = label.sku.trim().toUpperCase();
+    this.api.searchProducts(sku).pipe(map(r => r.items)).subscribe({
+      next: items => {
+        const p = items.find(x => x.sku.trim().toUpperCase() === sku);
+        if (!p) { this.error.set(`No se encontró el producto ${label.sku}`); return; }
+        this.addProduct(p, lotCode);
+      },
+      error: e => this.error.set(this.message(e, 'No se pudo buscar el producto')),
+    });
+  }
+
+  // ===== Productos y lotes =====
+  addProduct(p: ProductOption, lotCode?: number) {
+    this.showProductSearch.set(false);
+    const idx = this.lines().findIndex(l => l.product.id === p.id);
+
+    if (idx >= 0) {
+      if (lotCode === undefined) {
+        this.error.set('Ese producto ya está en la transferencia');
+        return;
+      }
+      // mismo producto, otro lote escaneado: se agrega a los bloqueados
+      this.error.set(null);
+      this.patchLine(idx, l => ({
+        ...l,
+        lockedCodes: l.lockedCodes.includes(lotCode) ? l.lockedCodes : [...l.lockedCodes, lotCode],
+      }));
+      this.loadLots(p.id);
+      return;
+    }
+
     this.error.set(null);
-    this.lines.update(list => [...list, { product: p, lots: null, loadError: null, picks: [], images: [] }]);
+    this.lines.update(list => [...list, {
+      product: p, lots: null, loadError: null, picks: [], images: [],
+      lockedCodes: lotCode === undefined ? [] : [lotCode],
+      lockWarning: null,
+    }]);
     this.loadLots(p.id);
   }
 
@@ -78,12 +129,29 @@ export class TransferFormDialog {
       next: lots => {
         this.patchLine(idx(), l => {
           const usable = lots.filter(x => x.available > 0);
-          const picks = usable.length === 1 && !l.picks.length && l.product.trackingMode !== 'SERIAL'
-            ? [{ lot: usable[0], quantity: 1, unitIds: [] }]
-            : usable.length === 1 && !l.picks.length
-              ? [{ lot: usable[0], quantity: null, unitIds: [] }]
-              : l.picks;
-          return { ...l, lots, picks };
+
+          // Lotes escaneados: seleccionarlos automáticamente
+          if (l.lockedCodes.length) {
+            const missing = l.lockedCodes.filter(c => !usable.some(x => x.code === c));
+            const picks = [...l.picks];
+            for (const lot of usable.filter(x => l.lockedCodes.includes(x.code))) {
+              if (!picks.some(p => p.lot.lotId === lot.lotId)) {
+                picks.push({ lot, quantity: this.isSerial(l) ? null : 1, unitIds: [] });
+              }
+            }
+            return {
+              ...l, lots, picks,
+              lockWarning: missing.length
+                ? `El lote #${missing.join(', #')} no tiene stock disponible en tu sucursal`
+                : null,
+            };
+          }
+
+          // Sin QR: autoselección si hay un solo lote usable
+          const picks = usable.length === 1 && !l.picks.length
+            ? [{ lot: usable[0], quantity: this.isSerial(l) ? null : 1, unitIds: [] }]
+            : l.picks;
+          return { ...l, lots, picks, lockWarning: null };
         });
       },
       error: err => this.patchLine(idx(), l => ({
@@ -95,6 +163,12 @@ export class TransferFormDialog {
   removeLine(i: number) { this.lines.update(list => list.filter((_, k) => k !== i)); }
   isSerial(l: FormLine) { return l.product.trackingMode === 'SERIAL'; }
   pickOf(l: FormLine, lot: TransferLot) { return l.picks.find(p => p.lot.lotId === lot.lotId); }
+
+  unlock(i: number) { this.patchLine(i, l => ({ ...l, lockedCodes: [], lockWarning: null })); }
+  isVisibleLot(l: FormLine, lot: TransferLot) {
+    return !l.lockedCodes.length || l.lockedCodes.includes(lot.code);
+  }
+  isLocked(l: FormLine, lot: TransferLot) { return l.lockedCodes.includes(lot.code); }
 
   toggleLot(i: number, lot: TransferLot) {
     this.patchLine(i, l => {

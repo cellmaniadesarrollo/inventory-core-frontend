@@ -219,10 +219,12 @@
         <div class="space-y-2 border-t border-border/40 pt-2.5">
           <div class="flex flex-wrap items-center gap-1.5 text-xs">
             <span class="font-bold text-heading">{{ p.type.name }}</span>
+            @if (showKind(p)) {
             <span
               class="rounded-md bg-primary/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary ring-1 ring-primary/30">
               {{ kindLabel(p.kind) }}
             </span>
+            }
           </div>
 
           <!-- Chips: color, calidad y condición -->
@@ -415,10 +417,12 @@
               <div class="flex items-center flex-wrap gap-x-3 gap-y-1.5 text-xs text-text-subtle">
                 <div class="flex items-center gap-1.5">
                   <span class="font-bold text-heading">{{ p.type.name }}</span>
+                  @if (showKind(p)) {
                   <span
                     class="rounded-md bg-primary/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary ring-1 ring-primary/30">
                     {{ kindLabel(p.kind) }}
                   </span>
+                  }
                 </div>
 
                 @if (p.color) {
@@ -499,7 +503,7 @@
           <!-- BLOQUE DERECHO: Stock, Precio y Botones de Acción -->
           <div class="flex items-center gap-3 shrink-0 border-l border-border/60 pl-4">
             <!-- Stock Card mini -->
-            <div class="rounded-xl border border-border/50 bg-surface/80 p-2.5 text-xs space-y-1 min-w-[160px] shadow-sm">
+            <div class="w-52 shrink-0 rounded-xl border border-border/50 bg-surface/80 p-2.5 text-xs space-y-1 shadow-sm">
               <div class="flex items-center justify-between gap-2">
                 <span class="rounded-full px-2 py-0.5 text-[10px] font-semibold" [class]="stockClass(p.stock.status)">
                   {{ stockLabel(p.stock.status) }}
@@ -512,17 +516,15 @@
                 <span>Exist: {{ p.stock.onHand }}</span>
                 <span>Res: {{ p.stock.reserved }}</span>
               </div>
+
               @if (p.stockByBranch.length) {
-              <div class="flex flex-wrap gap-1 border-t border-border/40 pt-1.5"
+              <div class="max-h-24 space-y-1 overflow-y-auto border-t border-border/40 pt-1.5"
                 [attr.title]="branchSummary(p.stockByBranch)">
-                @for (b of p.stockByBranch.slice(0, 3); track b.branchId) {
-                <span class="inline-flex items-center gap-1 rounded-md bg-surface-hover px-1.5 py-0.5 text-[10px] text-text-subtle">
-                  <span class="max-w-[60px] truncate">{{ b.name }}</span>
-                  <span class="font-semibold text-heading tabular-nums">{{ b.available }}</span>
-                </span>
-                }
-                @if (p.stockByBranch.length > 3) {
-                <span class="rounded-md px-1 py-0.5 text-[10px] text-text-subtle">+{{ p.stockByBranch.length - 3 }}</span>
+                @for (b of p.stockByBranch; track b.branchId) {
+                <div class="flex w-full items-center justify-between gap-2 rounded-md bg-surface-hover px-2 py-1 text-[11px]">
+                  <span class="truncate text-text-subtle" [attr.title]="b.name">{{ b.name }}</span>
+                  <span class="shrink-0 font-semibold text-heading tabular-nums">{{ b.available }}</span>
+                </div>
                 }
               </div>
               }
