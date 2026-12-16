@@ -55,7 +55,14 @@ export class TransferFormDialog {
 
   constructor() {
     this.api.getNewData().subscribe({
-      next: d => { this.options.set(d); this.loading.set(false); },
+      next: d => {
+        this.options.set(d);
+        this.loading.set(false);
+        // Una sola sucursal de destino: se selecciona sola
+        if (d.destinationBranches.length === 1) {
+          this.destination.setValue(d.destinationBranches[0].id);
+        }
+      },
       error: err => { this.loading.set(false); this.error.set(this.message(err, 'No se pudieron cargar los datos iniciales')); },
     });
   }
@@ -64,6 +71,14 @@ export class TransferFormDialog {
 
   private patchLine(i: number, fn: (l: FormLine) => FormLine) {
     this.lines.update(list => list.map((l, k) => (k === i ? fn(l) : l)));
+  }
+
+  private newPick(l: FormLine, lot: TransferLot): Pick {
+    if (this.isSerial(l)) {
+      // Si el lote tiene un único equipo, se marca solo
+      return { lot, quantity: null, unitIds: lot.units.length === 1 ? [lot.units[0].id] : [] };
+    }
+    return { lot, quantity: 1, unitIds: [] };
   }
 
   // ===== Escáner QR =====
@@ -136,7 +151,7 @@ export class TransferFormDialog {
             const picks = [...l.picks];
             for (const lot of usable.filter(x => l.lockedCodes.includes(x.code))) {
               if (!picks.some(p => p.lot.lotId === lot.lotId)) {
-                picks.push({ lot, quantity: this.isSerial(l) ? null : 1, unitIds: [] });
+                picks.push(this.newPick(l, lot));
               }
             }
             return {
@@ -149,7 +164,7 @@ export class TransferFormDialog {
 
           // Sin QR: autoselección si hay un solo lote usable
           const picks = usable.length === 1 && !l.picks.length
-            ? [{ lot: usable[0], quantity: this.isSerial(l) ? null : 1, unitIds: [] }]
+            ? [this.newPick(l, usable[0])]
             : l.picks;
           return { ...l, lots, picks, lockWarning: null };
         });
@@ -174,7 +189,7 @@ export class TransferFormDialog {
     this.patchLine(i, l => {
       if (this.pickOf(l, lot)) return { ...l, picks: l.picks.filter(p => p.lot.lotId !== lot.lotId) };
       if (lot.available <= 0) return l;
-      return { ...l, picks: [...l.picks, { lot, quantity: this.isSerial(l) ? null : 1, unitIds: [] }] };
+      return { ...l, picks: [...l.picks, this.newPick(l, lot)] };
     });
   }
 
