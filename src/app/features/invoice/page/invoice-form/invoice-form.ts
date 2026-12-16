@@ -427,7 +427,7 @@ export class InvoiceForm {
       locked: [!!o],
       mainCode: [o?.product.sku ?? '', [Validators.required, Validators.pattern(/\S/)]],
       description: [
-        o ? o.product.name + (o.unit ? ` (${o.unit.serial})` : '') : '',
+        o ? this.buildDescription(o) : '',
         [Validators.required, Validators.pattern(/\S/)],
       ],
       quantity: [1, [Validators.required, Validators.min(0.000001)]],
@@ -871,5 +871,26 @@ export class InvoiceForm {
   modelsLabel(p: SaleOption['product']): string {
     const models = (p.models ?? []).map((m) => `${m.brand} ${m.name}`);
     return (models.length ? models : (p.brands ?? [])).join(', ');
+  }
+
+  /** Descripción completa para la línea: nombre, modelo, color, specs, calidad y serial. */
+  private buildDescription(o: SaleOption): string {
+    const p = o.product;
+
+    const parts = [
+      p.name,
+      this.modelsLabel(p),
+      p.colorName,
+      p.specsText,
+    ].filter((x): x is string => !!x && x.trim().length > 0);
+
+    let text = parts.join(' · ');
+
+    if (o.unit) {
+      const imeis = o.unit.serials?.length ? o.unit.serials : [o.unit.serial];
+      const label = imeis.length > 1 ? 'IMEI' : 'S/N';
+      text += ` (${label}: ${imeis.join(' / ')})`;
+    }
+    return text;
   }
 }
