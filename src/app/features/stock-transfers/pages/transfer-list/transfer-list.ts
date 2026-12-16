@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { DateRangePicker } from '../../../../shared/components/date-range-picker/date-range-picker';
+import { ImageLightboxDialog, LightboxData } from '../../../../shared/components/image-lightbox-dialog/image-lightbox-dialog';
 import { TransferDetailDialog } from '../../components/transfer-detail-dialog/transfer-detail-dialog';
 import { CreateTransferResponse, ListTransfersQuery, TransferDetailDialogData, TransferListItem, TransferStatus } from '../../types/stock-transfer.types';
 import { StockTransfersService } from '../../services/stock-transfers.service';
@@ -43,6 +44,9 @@ export class TransferList {
   readonly search = new FormControl('', { nonNullable: true });
   readonly searchText = signal('');
   readonly dateRangeControl = new FormControl<any>(null);
+
+  readonly maxProducts = 3;
+  private readonly expanded = signal<ReadonlySet<string>>(new Set());
 
   readonly hasActive = computed(() => {
     const q = this.query();
@@ -116,6 +120,37 @@ export class TransferList {
 
   statusLabel(s: TransferStatus) { return STATUS_LABEL[s] ?? s; }
   statusClass(s: TransferStatus) { return STATUS_CLASS[s] ?? 'bg-surface-hover text-text-subtle'; }
+
+  isExpanded(id: string) {
+    return this.expanded().has(id);
+  }
+
+  toggleProducts(id: string) {
+    this.expanded.update(current => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  }
+
+  visibleProducts(t: TransferListItem) {
+    return this.isExpanded(t.id) ? t.products : t.products.slice(0, this.maxProducts);
+  }
+
+  openPhoto(t: TransferListItem, productId: string) {
+    const withPhoto = t.products.filter(p => p.photo);
+    const startIndex = withPhoto.findIndex(p => p.productId === productId);
+    if (startIndex < 0) return;
+
+    this.dialog.open<void, LightboxData>(ImageLightboxDialog, {
+      data: {
+        startIndex,
+        images: withPhoto.map(p => ({ url: p.photo!.url, fileName: p.sku ?? 'evidencia' })),
+      },
+      maxWidth: '95vw',
+      autoFocus: false,
+    });
+  }
 
   openNew() {
     this.dialog

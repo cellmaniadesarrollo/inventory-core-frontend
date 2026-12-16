@@ -14,6 +14,15 @@ export const STOCK_TRANSFER_FIELDS = {
 } as const;
 
 // ===== Listado =====
+export interface TransferListProduct {
+    productId: string;
+    sku: string | null;
+    name: string | null;
+    models: string[];
+    quantity: number;
+    photo: { id: string; url: string } | null; // firmada, caduca
+}
+
 export interface TransferListItem {
     id: string;
     code: number;
@@ -28,6 +37,7 @@ export interface TransferListItem {
     lineCount: number;
     totalQuantity: number;
     issueCount: number;
+    products: TransferListProduct[];
     canReceive: boolean;
     receiveBlock: ReceiveBlock | null;
 }
