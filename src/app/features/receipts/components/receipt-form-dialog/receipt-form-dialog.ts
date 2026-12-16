@@ -9,6 +9,7 @@ import { SupplierFormDialog } from '../../../suppliers/components/supplier-form-
 import { Supplier } from '../../../suppliers/types/supplier.types';
 import { ReceiptsService } from '../../services/receipts.service';
 import {
+  MAX_RECEIPT_DOCUMENTS,
   CreateReceiptRequest, ProductOption, Receipt, ReceiptNewDataResponse, SupplierOption, PaymentMethod,
   AccessKeyPreview, AccessKeyLine, AccessKeyLineSuggestion, CreateReceiptLine,
 } from '../../types/receipt.types';
@@ -86,8 +87,9 @@ export class ReceiptFormDialog {
   readonly submitted = signal(false);
   // junto a las demás señales
   readonly accessKeyData = signal<AccessKeyPreview | null>(null);
-  // Documento (factura, proforma...): un solo archivo, imagen o PDF
+  // Documentos (factura, proforma...): hasta MAX_RECEIPT_DOCUMENTS archivos, imagen o PDF
   readonly documentFiles = signal<File[]>([]);
+  readonly maxDocs = MAX_RECEIPT_DOCUMENTS;
   readonly docAccept = 'image/jpeg,image/png,image/webp,application/pdf';
   readonly proofAccept = 'image/jpeg,image/png,image/webp,application/pdf';
 
@@ -320,7 +322,7 @@ export class ReceiptFormDialog {
 
     this.api
       .create(this.buildRequest(), {
-        document: this.documentFiles()[0] ?? null,
+        documents: this.documentFiles(),
         lineImages: this.lines.controls.map(l => l.controls.images.value),
         proofs: proofFiles, // el servicio debe mapear a proof_0, proof_1, ...
       })
@@ -342,6 +344,7 @@ export class ReceiptFormDialog {
     if (!v.issueDate) return 'Ingresa la fecha de emisión';
     if (v.documentNumber.length > 50) return 'El número de documento admite máximo 50 caracteres';
     if (v.notes.length > 2000) return 'Las notas admiten máximo 2000 caracteres';
+    if (this.documentFiles().length > MAX_RECEIPT_DOCUMENTS) return `Máximo ${MAX_RECEIPT_DOCUMENTS} documentos por ingreso`;
     if (!v.lines.length) return 'Agrega al menos un producto';
 
     const seen = new Set<string>();

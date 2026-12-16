@@ -9,6 +9,7 @@ import {
   ListReceiptsQuery,
   PaymentStatus,
   Receipt,
+  ReceiptListDocument,
   ReceiptListFilters,
   ReceiptListItem,
   ReceiptListProduct,
@@ -262,17 +263,10 @@ export class ReceiptList {
   }
   paymentClass(s: PaymentStatus) { return PAYMENT_CLASS[s] ?? ''; }
 
-  /** AAAA-MM-DD → DD/MM/AAAA, sin pasar por Date para evitar desfases de zona horaria */
-  fmtDate(d: string) {
-    const [y, m, day] = d.split('-');
-    return `${day}/${m}/${y}`;
-  }
+
 
   // ---------- Acciones ----------
-  openDocument(r: ReceiptListItem) {
-    const doc = r.document;
-    if (!doc) return;
-
+  openDocument(doc: ReceiptListDocument) {
     const isPdf = this.isPdfDocument(doc);
 
     if (isPdf) {
@@ -294,8 +288,8 @@ export class ReceiptList {
       });
     }
   }
-  isPdfDocument(doc: ReceiptListItem['document']) {
-    if (!doc) return false;
+
+  isPdfDocument(doc: ReceiptListDocument) {
     return doc.mimeType === 'application/pdf' || /\.pdf$/i.test(doc.originalName);
   }
   openDetail(id: string) {
@@ -445,5 +439,10 @@ export class ReceiptList {
         this.error.set(Array.isArray(msg) ? msg.join(', ') : (msg ?? 'No se pudo cargar el ingreso para imprimir.'));
       },
     });
+  }
+  /** AAAA-MM-DD (o ISO completo) → DD/MM/AAAA, sin pasar por Date para evitar desfases de zona horaria */
+  fmtDate(d: string) {
+    const [y, m, day] = (d ?? '').slice(0, 10).split('-');
+    return `${day}/${m}/${y}`;
   }
 }
