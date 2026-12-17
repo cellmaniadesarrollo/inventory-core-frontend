@@ -1,0 +1,109 @@
+<div class="w-full rounded-2xl border border-border bg-surface shadow-2xl">
+  <div class="border-b border-border px-6 py-4">
+    <h2 class="text-lg font-bold text-heading">Revisar solicitud de repuesto</h2>
+  </div>
+
+  <div class="max-h-[60dvh] space-y-4 overflow-y-auto px-6 py-4 text-sm text-body">
+    @if (loading()) {
+      <p>Cargando…</p>
+    } @else if (voucher(); as v) {
+      <div class="grid grid-cols-2 gap-3">
+        <div><span class="block text-xs">Orden</span><strong class="text-heading">#{{ v.order?.orderNumber }}</strong></div>
+        <div><span class="block text-xs">Cliente</span><strong class="text-heading">{{ v.order?.customerName || '—' }}</strong></div>
+        <div><span class="block text-xs">Solicitó</span><strong class="text-heading">{{ v.employee?.name || '—' }}</strong></div>
+        <div><span class="block text-xs">Fecha</span><strong class="text-heading">{{ v.createdAt | date:'dd/MM/yyyy HH:mm' }}</strong></div>
+      </div>
+
+      <div>
+        <span class="mb-1 block text-xs font-semibold uppercase">Repuestos</span>
+        @for (l of v.lines; track l.id) {
+          <div class="rounded-lg border border-border px-3 py-2">
+            <div class="flex justify-between">
+              <strong class="text-heading">{{ l.productSku }}</strong>
+              <span>x{{ l.quantity }}</span>
+            </div>
+            <div class="text-xs">Lote {{ l.lotCode }} · ${{ l.salePrice }}</div>
+            @for (u of l.units; track u.unitId) {
+              <div class="text-xs">IMEI/Serial: {{ u.serials.join(', ') }}</div>
+            }
+          </div>
+        }
+      </div>
+
+      @if (v.note) { <p class="text-xs">{{ v.note }}</p> }
+
+      @if (v.review && v.review.status !== 'PENDING') {
+        <p class="rounded-lg bg-bg p-3">
+          Ya fue {{ v.review.status === 'ACCEPTED' ? 'aceptada' : 'rechazada' }}
+          por {{ v.review.reviewedBy?.name || 'el sistema (orden entregada)' }}
+          el {{ v.review.reviewedAt | date:'dd/MM/yyyy HH:mm' }}.
+          @if (v.review.note && !v.review.autoAccepted) { <br />Motivo: {{ v.review.note }} }
+        </p>
+      }
+
+      @if (rejecting()) {
+        <div>
+          <label class="mb-1 block text-xs font-semibold">Motivo del rechazo (obligatorio)</label>
+          <textarea [(ngModel)]="note" rows="3" maxlength="500"
+            class="w-full rounded-lg border border-border bg-bg p-2 text-heading"></textarea>
+          <p class="mt-1 text-xs">Al rechazar, el repuesto vuelve al stock y se quita de la orden.</p>
+        </div>
+      }
+
+      @if (v.review?.status === 'PENDING') {
+        <div>
+          <span class="mb-1 block text-xs font-semibold">Fotos (opcional, máx. {{ MAX_PHOTOS }})</span>
+          <div class="flex flex-wrap gap-2">
+            @for (p of photos(); track p.url; let i = $index) {
+              <div class="relative h-20 w-20 overflow-hidden rounded-lg border border-border">
+                <img [src]="p.url" class="h-full w-full object-cover" alt="Foto" />
+                <button type="button" (click)="removePhoto(i)" [disabled]="saving()"
+                  class="absolute right-0 top-0 cursor-pointer bg-black/60 px-1.5 text-white">✕</button>
+              </div>
+            }
+            @if (photos().length < MAX_PHOTOS) {
+              <label class="flex h-20 w-20 cursor-pointer items-center justify-center rounded-lg border border-dashed border-border text-2xl text-body hover:bg-bg">
+                +
+                <input type="file" accept="image/*" capture="environment" multiple class="hidden" (change)="onPhotos($event)" />
+              </label>
+            }
+          </div>
+        </div>
+      }
+
+      @if (v.review?.photos?.length) {
+        <div>
+          <span class="mb-1 block text-xs font-semibold">Fotos de la revisión</span>
+          <div class="flex flex-wrap gap-2">
+            @for (p of v.review!.photos; track p.id) {
+              <a [href]="p.url" target="_blank" class="h-20 w-20 overflow-hidden rounded-lg border border-border">
+                <img [src]="p.url" class="h-full w-full object-cover" alt="Foto de revisión" />
+              </a>
+            }
+          </div>
+        </div>
+      }
+    }
+
+    @if (error()) { <p class="text-red-600">{{ error() }}</p> }
+  </div>
+
+  <div class="flex justify-end gap-2 border-t border-border px-6 py-3">
+    <button type="button" (click)="close()" [disabled]="saving()"
+      class="cursor-pointer rounded-lg border border-border px-4 py-2 text-sm text-body hover:bg-bg">Cerrar</button>
+
+    @if (voucher()?.review?.status === 'PENDING') {
+      @if (!rejecting()) {
+        <button type="button" (click)="startReject()" [disabled]="saving()"
+          class="cursor-pointer rounded-lg border border-red-600 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-600/10">Rechazar</button>
+        <button type="button" (click)="accept()" [disabled]="saving()"
+          class="cursor-pointer rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white">Aceptar</button>
+      } @else {
+        <button type="button" (click)="rejecting.set(false)" [disabled]="saving()"
+          class="cursor-pointer rounded-lg border border-border px-4 py-2 text-sm text-body">Volver</button>
+        <button type="button" (click)="confirmReject()" [disabled]="saving()"
+          class="cursor-pointer rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white">Confirmar rechazo</button>
+      }
+    }
+  </div>
+</div>
