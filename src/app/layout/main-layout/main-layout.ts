@@ -7,6 +7,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 import { NgTemplateOutlet } from '@angular/common';
 import { environment } from '../../../environments/environment';
+import { ReviewBell } from '../../shared/components/review-bell/review-bell';
 
 const COLLAPSED_KEY = 'inventario-sidebar-collapsed';
 
@@ -54,7 +55,7 @@ interface MenuItem {
 }
 
 @Component({
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, ThemeToggle],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, ThemeToggle, ReviewBell],
   selector: 'app-main-layout',
   styleUrl: './main-layout.css',
   templateUrl: './main-layout.html',

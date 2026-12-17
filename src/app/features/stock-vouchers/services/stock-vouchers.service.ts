@@ -1,8 +1,9 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { environment } from '../../../../environments/environment';
-import { CreateStockVoucherRequest, Employee, ListVouchersQuery, OrderSearchItem, STOCK_VOUCHER_FIELDS, StockLot, StockVoucherCreated, StockVoucherNewDataResponse, VoucherDetail, VoucherListResponse } from '../types/stock-voucher.types';
+import { CreateStockVoucherRequest, Employee, ListVouchersQuery, OrderSearchItem, STOCK_VOUCHER_FIELDS, StockLot, StockVoucherCreated, StockVoucherNewDataResponse, VoucherDetail, VoucherListItem, VoucherListResponse } from '../types/stock-voucher.types';
 import { SearchProductsResponse } from '../../receipts/types/receipt.types';
+import { map } from 'rxjs';
 
 @Injectable({ providedIn: 'root' })
 export class StockVouchersService {
@@ -59,5 +60,42 @@ export class StockVouchersService {
 
     getOne(id: string) {
         return this.http.get<VoucherDetail>(`${this.base}/${id}`);
+    }
+
+    pendingReviewCount() {
+        return this.http
+            .get<{ meta: { total: number } }>(this.base, {
+            params: { reviewStatus: 'PENDING', limit: 1 },
+            })
+            .pipe(map((r) => r.meta.total));
+    }
+
+    pendingReviewList() {
+        return this.http.get<{ items: VoucherListItem[]; meta: { total: number } }>(this.base, {
+            params: { reviewStatus: 'PENDING', limit: 20, sortBy: 'createdAt', sortDir: 'DESC' },
+        });
+    }
+
+    review(
+        id: string,
+        body: { decision: 'ACCEPT' | 'REJECT'; note?: string },
+        photos: File[] = [],
+    ) {
+        const fd = new FormData();
+        fd.append('data', JSON.stringify(body));
+        for (const f of photos) fd.append('photos_0', f, f.name);
+        return this.http.patch<{ voucherId: string; status: string; returnVoucherId: string | null }>(
+            `${this.base}/${id}/review`, fd,
+        );
+    }
+
+    autoAcceptedList() {
+        return this.http.get<{ items: VoucherListItem[]; meta: { total: number } }>(this.base, {
+            params: { autoUnseen: 'true', limit: 20, sortBy: 'createdAt', sortDir: 'DESC' },
+        });
+    }
+
+    markAutoSeen(ids: string[]) {
+        return this.http.post<{ updated: number }>(`${this.base}/auto-seen`, { ids });
     }
 }
