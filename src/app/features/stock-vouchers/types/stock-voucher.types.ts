@@ -1,6 +1,7 @@
 import { PaginationMeta } from '../../suppliers/types/supplier.types';
 export type VoucherDirection = 'OUT' | 'IN';
 export type OrderLink = 'REQUIRED' | 'FORBIDDEN';
+export type ReviewStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED';
 
 export interface StockVoucherReason {
     id: string;
@@ -150,6 +151,7 @@ export interface VoucherListItem {
     canReturn: boolean;                              // única condición para mostrar el botón
     returnBlock: string | null;                      // motivo por el que no (p. ej. 'IS_RETURN')
     createdAt: string;                               // ISO UTC
+    review: VoucherReview | null;  
 }
 
 export interface VoucherListFilters {
@@ -228,6 +230,7 @@ export interface VoucherDetail {
     originVoucher: { id: string; code: number } | null;
     returns: { id: string; code: number; createdAt: string }[];
     note: string | null;
+    review: VoucherReviewDetail | null;
     createdAt: string;
     lines: VoucherDetailLine[];
 }
@@ -237,3 +240,15 @@ export interface StockVoucherDetailDialogData { id: string }
 /** Datos del diálogo de retorno: el vale de salida ya cargado en el detalle */
 export interface StockVoucherReturnDialogData { voucher: VoucherDetail }
 
+export interface VoucherReview {
+    status: ReviewStatus;
+    autoAccepted: boolean;             // true: la aceptó el sistema (orden entregada)
+    reviewedBy: VoucherPerson | null;  // null si está pendiente o fue automática
+    reviewedAt: string | null;
+    note: string | null;
+}
+
+export interface VoucherReviewDetail extends VoucherReview {
+    returnVoucherId: string | null;
+    photos: VoucherAttachment[];
+}

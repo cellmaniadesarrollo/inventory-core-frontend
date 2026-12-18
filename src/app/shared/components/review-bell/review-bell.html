@@ -1,0 +1,115 @@
+@if (canReview()) {
+  <!-- Campanita -->
+  <button
+    type="button"
+    (click)="openModal()"
+    class="relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-border text-body transition-colors hover:bg-bg hover:text-heading"
+    [class.animate-pulse]="newAlert()"
+    aria-label="Solicitudes por revisar"
+  >
+    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+      <path stroke-linecap="round" stroke-linejoin="round"
+        d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
+    </svg>
+    @if (total() > 0) {
+      <span class="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[11px] font-bold text-white">
+        {{ total() > 99 ? '99+' : total() }}
+      </span>
+    }
+  </button>
+
+  <!-- Modal centrado -->
+  @if (open()) {
+    <div
+      class="fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+      (click)="close()"
+    >
+      <div
+        class="flex max-h-[85dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Tareas pendientes"
+        (click)="$event.stopPropagation()"
+      >
+        <div class="flex items-start justify-between border-b border-border px-6 py-4">
+          <div>
+            <h2 class="text-lg font-bold text-heading">Tienes tareas pendientes</h2>
+            <p class="text-sm text-body">
+              {{ pending() }} solicitud(es) de repuesto por revisar. Ábrelas para aceptar o rechazar.
+            </p>
+          </div>
+          <button type="button" (click)="close()" class="cursor-pointer text-body hover:text-heading" aria-label="Cerrar">✕</button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto">
+          <!-- Autoaceptadas por entrega de la orden -->
+          @if (autoItems().length) {
+            <div class="border-b border-border bg-amber-500/10 px-6 py-3">
+              <div class="flex items-center justify-between gap-3">
+                <strong class="text-sm text-heading">
+                  {{ autoItems().length }} autoaceptada(s) por entrega de la orden
+                </strong>
+                <button
+                  type="button"
+                  (click)="dismissAuto()"
+                  class="cursor-pointer text-xs text-body underline hover:text-heading"
+                >Marcar como vistas</button>
+              </div>
+              @for (v of autoItems(); track v.id) {
+                <button
+                  type="button"
+                  (click)="openDetail(v.id)"
+                  class="mt-1 block w-full cursor-pointer text-left text-xs text-body hover:text-heading"
+                >
+                  Orden #{{ v.orderNumber }} · {{ v.employee.name || '—' }} · {{ v.totalQuantity }} repuesto(s)
+                </button>
+              }
+            </div>
+          }
+
+          <!-- Pendientes por revisar -->
+          @if (loading() && items().length === 0) {
+            <p class="p-6 text-sm text-body">Cargando…</p>
+          } @else if (items().length === 0) {
+            <p class="p-6 text-sm text-body">No hay solicitudes pendientes. ¡Todo al día!</p>
+          } @else {
+            @for (v of items(); track v.id) {
+              <button
+                type="button"
+                (click)="openDetail(v.id)"
+                class="block w-full cursor-pointer border-b border-border px-6 py-4 text-left transition-colors last:border-b-0 hover:bg-bg"
+              >
+                <div class="flex items-center justify-between gap-3">
+                  <span class="font-semibold text-heading">Orden #{{ v.orderNumber }}</span>
+                  <span class="text-xs text-body">{{ v.createdAt | date:'dd/MM/yyyy HH:mm' }}</span>
+                </div>
+                <div class="mt-1 text-sm text-body">
+                  Lo pidió <strong>{{ v.employee.name || '—' }}</strong> · {{ v.totalQuantity }} repuesto(s)
+                </div>
+                @if (v.customerName) {
+                  <div class="truncate text-xs text-body">Cliente: {{ v.customerName }}</div>
+                }
+              </button>
+            }
+          }
+        </div>
+
+        <div class="flex justify-end border-t border-border px-6 py-3">
+          <button
+            type="button"
+            (click)="close()"
+            class="cursor-pointer rounded-lg border border-border px-4 py-2 text-sm font-medium text-body hover:bg-bg hover:text-heading"
+          >
+            Cerrar
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (newAlert()) {
+    <div class="fixed right-4 top-20 z-50 rounded-lg bg-primary px-4 py-3 text-sm font-medium text-white shadow-lg">
+      {{ alertText() }}
+    </div>
+  }
+}
