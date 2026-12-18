@@ -4,13 +4,15 @@ import { Component, DestroyRef, HostListener, computed, inject, signal } from '@
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, forkJoin, of, switchMap, timer } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
-import { ACCESS } from '../../../core/constants/groups';
 import { StockVouchersService } from '../../../features/stock-vouchers/services/stock-vouchers.service';
 import { VoucherListItem } from '../../../features/stock-vouchers/types/stock-voucher.types';
 import { StockVoucherReviewDialog } from '../../../features/stock-vouchers/components/stock-voucher-review-dialog/stock-voucher-review-dialog';
 
 const POLL_MS = 30_000;
 const SHOWN_KEY = 'review-modal-shown';
+
+// Solo estos roles ven la campanita y reciben las notificaciones
+const BELL_GROUPS = ['COMPANY_ADMIN', 'ADMINS', 'CONTADOR'] as const;
 
 @Component({
   selector: 'app-review-bell',
@@ -31,7 +33,9 @@ export class ReviewBell {
   readonly open = signal(false);
   readonly loading = signal(false);
   readonly items = signal<VoucherListItem[]>([]);
-  readonly canReview = computed(() => this.auth.hasAnyGroup(ACCESS.movements));
+
+  // Antes: this.auth.hasAnyGroup(ACCESS.movements)
+  readonly canReview = computed(() => this.auth.hasAnyGroup(BELL_GROUPS));
 
   constructor() {
     if (!this.canReview()) return;
