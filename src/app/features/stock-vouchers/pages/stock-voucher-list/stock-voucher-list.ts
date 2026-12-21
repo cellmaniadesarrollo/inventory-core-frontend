@@ -8,12 +8,20 @@ import { DateRangePicker } from '../../../../shared/components/date-range-picker
 import { PaginationMeta } from '../../../suppliers/types/supplier.types';
 import { StockVoucherFormDialog } from '../../components/stock-voucher-form-dialog/stock-voucher-form-dialog';
 import { StockVoucherReturnDialog } from '../../components/stock-voucher-return-dialog/stock-voucher-return-dialog';
+import { StockVoucherDetailDialog } from '../../components/stock-voucher-detail-dialog/stock-voucher-detail-dialog';
+import { SpareCancellationRejectDialog } from '../../components/spare-cancellation-reject-dialog/spare-cancellation-reject-dialog';
+import { SpareCancellationApproveDialog } from '../../components/spare-cancellation-approve-dialog/spare-cancellation-approve-dialog';
 import { StockVouchersService } from '../../services/stock-vouchers.service';
+import { SpareCancellationsService } from '../../services/spare-cancellations.service';
 import {
   Employee, ListVouchersQuery, StockVoucherCreated, StockVoucherReturnDialogData,
   VoucherDirection, VoucherListFilters, VoucherListItem, VoucherSortBy,
 } from '../../types/stock-voucher.types';
-import { StockVoucherDetailDialog } from '../../components/stock-voucher-detail-dialog/stock-voucher-detail-dialog';
+import {
+  SpareCancellationApproveDialogData, SpareCancellationApproveResult,
+  SpareCancellationItem,
+  SpareCancellationRejectDialogData, SpareCancellationRejectResult,
+} from '../../types/spare-cancellation.types';
 
 const DIRECTION_LABEL: Record<VoucherDirection, string> = { OUT: 'Salida', IN: 'Retorno' };
 const DIRECTION_CLASS: Record<VoucherDirection, string> = {
@@ -30,6 +38,7 @@ const RETURN_STATUS_CLASS: Record<string, string> = {
   PARTIAL: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
   FULL: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
 };
+
 @Component({
   imports: [ReactiveFormsModule, DatePipe, DateRangePicker],
   selector: 'app-stock-voucher-list',
@@ -39,6 +48,7 @@ const RETURN_STATUS_CLASS: Record<string, string> = {
 export class StockVoucherList {
   private readonly dialog = inject(Dialog);
   private readonly api = inject(StockVouchersService);
+  private readonly cancelApi = inject(SpareCancellationsService);
 
   readonly notice = signal<string | null>(null);
   readonly error = signal<string | null>(null);
@@ -51,6 +61,11 @@ export class StockVoucherList {
   /** Id del vale cuyo detalle se está cargando para abrir el retorno */
   readonly returningId = signal<string | null>(null);
 
+  /** Vale con el panel de cancelaciones abierto y sus solicitudes pendientes */
+  readonly expandedId = signal<string | null>(null);
+  readonly cancelItems = signal<SpareCancellationItem[]>([]);
+  readonly cancelLoading = signal(false);
+
   readonly limits = [10, 20, 50, 100];
   readonly sortOptions: { value: VoucherSortBy; label: string }[] = [
     { value: 'createdAt', label: 'Fecha de registro' },
@@ -60,6 +75,7 @@ export class StockVoucherList {
   readonly query = signal<ListVouchersQuery>({
     page: 1, limit: 20, search: '', direction: '', reasonId: '', employeeId: '',
     from: '', to: '', sortBy: 'createdAt', sortDir: 'DESC',
+    transferOnly: false, cancelPending: false,
   });
   private readonly reloadTick = signal(0);
 
@@ -67,7 +83,6 @@ export class StockVoucherList {
   readonly searchText = signal('');
   readonly dateRangeControl = new FormControl<any>(null);
 
-  /** Motivos según la dirección elegida */
   readonly reasonOptions = computed(() => {
     const dir = this.query().direction;
     const all = this.filters()?.reasons ?? [];
@@ -76,7 +91,8 @@ export class StockVoucherList {
 
   readonly hasActive = computed(() => {
     const q = this.query();
-    return !!(q.search || q.direction || q.reasonId || q.employeeId || q.from || q.to);
+    return !!(q.search || q.direction || q.reasonId || q.employeeId || q.from || q.to
+      || q.transferOnly || q.cancelPending);
   });
   readonly from = computed(() => {
     const m = this.meta();
@@ -90,14 +106,14 @@ export class StockVoucherList {
   constructor() {
     this.api.getEmployees().pipe(takeUntilDestroyed()).subscribe({
       next: list => this.employees.set(list),
-      error: () => this.employees.set([]), // el filtro por empleado es opcional
+      error: () => this.employees.set([]),
     });
 
     this.search.valueChanges
       .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed())
       .subscribe(v => {
         this.searchText.set(v);
-        this.patch({ search: v.trim().replace(/^#/, ''), page: 1 }); // "#123" no funciona en este endpoint
+        this.patch({ search: v.trim().replace(/^#/, ''), page: 1 });
       });
 
     toObservable(computed(() => ({ q: this.query(), t: this.reloadTick() })))
@@ -106,8 +122,7 @@ export class StockVoucherList {
         switchMap(({ q }) =>
           this.api.list(q, !this.filters()).pipe(
             catchError(err => {
-              const msg = err?.error?.message;
-              this.error.set(Array.isArray(msg) ? msg.join(', ') : (msg ?? 'No se pudo cargar el listado de movimientos.'));
+              this.error.set(this.msg(err, 'No se pudo cargar el listado de movimientos.'));
               this.loading.set(false);
               return EMPTY;
             }),
@@ -129,6 +144,11 @@ export class StockVoucherList {
     });
   }
 
+  private msg(err: any, fallback: string): string {
+    const m = err?.error?.message;
+    return Array.isArray(m) ? m.join(', ') : (m ?? fallback);
+  }
+
   private patch(changes: Partial<ListVouchersQuery>) {
     this.query.update(q => ({ ...q, ...changes }));
   }
@@ -140,19 +160,23 @@ export class StockVoucherList {
 
   setDirection(v: string) {
     const direction = v as ListVouchersQuery['direction'];
-    // si el motivo elegido ya no corresponde a la dirección, se descarta
     const reason = this.filters()?.reasons.find(r => r.id === this.query().reasonId);
     const reasonId = reason && direction && reason.direction !== direction ? '' : this.query().reasonId;
     this.patch({ direction, reasonId, page: 1 });
   }
   setReason(v: string) { this.patch({ reasonId: v, page: 1 }); }
   setEmployee(v: string) { this.patch({ employeeId: v, page: 1 }); }
+  setTransferOnly(checked: boolean) { this.patch({ transferOnly: checked, page: 1 }); }
+  setCancelPending(checked: boolean) { this.patch({ cancelPending: checked, page: 1 }); }
 
   clear() {
     this.search.setValue('', { emitEvent: false });
     this.searchText.set('');
     this.dateRangeControl.setValue(null, { emitEvent: false });
-    this.patch({ search: '', direction: '', reasonId: '', employeeId: '', from: '', to: '', page: 1 });
+    this.patch({
+      search: '', direction: '', reasonId: '', employeeId: '', from: '', to: '',
+      transferOnly: false, cancelPending: false, page: 1,
+    });
   }
 
   // ---------- Orden y paginación ----------
@@ -162,6 +186,7 @@ export class StockVoucherList {
   goTo(page: number) {
     const m = this.meta();
     if (!m || page < 1 || page > m.totalPages) return;
+    this.expandedId.set(null);
     this.patch({ page });
   }
 
@@ -169,14 +194,19 @@ export class StockVoucherList {
 
   directionLabel(d: VoucherDirection) { return DIRECTION_LABEL[d] ?? d; }
   directionClass(d: VoucherDirection) { return DIRECTION_CLASS[d] ?? ''; }
+  returnStatusLabel(s: string | null) { return s ? (RETURN_STATUS_LABEL[s] ?? s) : ''; }
+  returnStatusClass(s: string | null) { return s ? (RETURN_STATUS_CLASS[s] ?? 'bg-surface-hover text-text-subtle') : ''; }
 
+  private flash(text: string) {
+    this.notice.set(text);
+    setTimeout(() => this.notice.set(null), 5000);
+  }
+
+  // ---------- Diálogos de movimientos ----------
   openNew() {
     this.dialog
       .open<StockVoucherCreated>(StockVoucherFormDialog, {
-        width: '44rem',
-        maxWidth: '95vw',
-        autoFocus: 'first-tabbable',
-        disableClose: true,
+        width: '44rem', maxWidth: '95vw', autoFocus: 'first-tabbable', disableClose: true,
       })
       .closed.subscribe(voucher => {
         if (!voucher) return;
@@ -185,18 +215,10 @@ export class StockVoucherList {
       });
   }
 
-  private flash(text: string) {
-    this.notice.set(text);
-    setTimeout(() => this.notice.set(null), 5000);
-  }
-
   openDetail(id: string) {
     this.dialog
       .open<boolean>(StockVoucherDetailDialog, {
-        data: { id },
-        width: '48rem',
-        maxWidth: '95vw',
-        autoFocus: false,
+        data: { id }, width: '48rem', maxWidth: '95vw', autoFocus: false,
       })
       .closed.subscribe(changed => { if (changed) this.reload(); });
   }
@@ -209,7 +231,16 @@ export class StockVoucherList {
       next: detail => {
         this.returningId.set(null);
 
-        // La lista pudo ir por detrás del estado real: se revalida con el detalle
+        if (detail.canReturn === false) {
+          this.error.set(
+            detail.returnBlock === 'TRANSFER'
+              ? `El movimiento #${detail.code} viene de un traspaso entre órdenes y no se puede retornar.`
+              : `El movimiento #${detail.code} ya no se puede retornar.`,
+          );
+          this.reload();
+          return;
+        }
+
         if (!detail.lines.some(l => (l.pending ?? 0) > 0)) {
           this.error.set(`El movimiento #${detail.code} ya no tiene repuestos pendientes de devolver.`);
           this.reload();
@@ -219,10 +250,7 @@ export class StockVoucherList {
         this.dialog
           .open<StockVoucherCreated>(StockVoucherReturnDialog, {
             data: { voucher: detail } satisfies StockVoucherReturnDialogData,
-            width: '44rem',
-            maxWidth: '95vw',
-            autoFocus: 'first-tabbable',
-            disableClose: true,
+            width: '44rem', maxWidth: '95vw', autoFocus: 'first-tabbable', disableClose: true,
           })
           .closed.subscribe(created => {
             if (!created) return;
@@ -232,11 +260,83 @@ export class StockVoucherList {
       },
       error: err => {
         this.returningId.set(null);
-        const msg = err?.error?.message;
-        this.error.set(Array.isArray(msg) ? msg.join(', ') : (msg ?? 'No se pudo cargar el movimiento.'));
+        this.error.set(this.msg(err, 'No se pudo cargar el movimiento.'));
       },
     });
   }
-  returnStatusLabel(s: string | null) { return s ? (RETURN_STATUS_LABEL[s] ?? s) : ''; }
-  returnStatusClass(s: string | null) { return s ? (RETURN_STATUS_CLASS[s] ?? 'bg-surface-hover text-text-subtle') : ''; }
+
+  // ---------- Cancelaciones dentro del vale ----------
+  toggleCancellations(v: VoucherListItem) {
+    if (this.expandedId() === v.id) {
+      this.expandedId.set(null);
+      return;
+    }
+    this.expandedId.set(v.id);
+    this.loadCancellations(v);
+  }
+
+  private loadCancellations(v: VoucherListItem) {
+    this.cancelLoading.set(true);
+    this.cancelItems.set([]);
+    this.cancelApi.list({
+      page: 1, limit: 100, status: 'PENDING', search: String(v.code), sortBy: 'createdAt', sortDir: 'DESC',
+    }, false).pipe(
+      catchError(err => {
+        this.error.set(this.msg(err, 'No se pudieron cargar las solicitudes de cancelación.'));
+        this.cancelLoading.set(false);
+        return EMPTY;
+      }),
+    ).subscribe(res => {
+      this.cancelItems.set(res.items.filter(c => Number(c.originVoucherCode) === v.code));
+      this.cancelLoading.set(false);
+    });
+  }
+
+  private refreshAfterCancellation(voucherId: string) {
+    this.reload();
+    const v = this.items().find(i => i.id === voucherId);
+    if (v && this.expandedId() === voucherId) this.loadCancellations(v);
+  }
+
+  canApprove(c: SpareCancellationItem) {
+    return c.status === 'PENDING' && c.pending > 0
+      && c.order.statusId !== null && c.order.statusId !== 8;
+  }
+
+  approveHint(c: SpareCancellationItem) {
+    if (c.pending <= 0) return 'Sin saldo pendiente: se confirmará sola en breve';
+    if (c.order.statusId === null) return 'La orden aún no está sincronizada';
+    if (c.order.statusId === 8) return 'La orden ya fue entregada';
+    return 'Devolver al stock lo pendiente';
+  }
+
+  openApprove(voucherId: string, c: SpareCancellationItem) {
+    if (!this.canApprove(c)) return;
+    this.dialog
+      .open<SpareCancellationApproveResult>(SpareCancellationApproveDialog, {
+        data: { item: c } satisfies SpareCancellationApproveDialogData,
+        width: '40rem', maxWidth: '95vw', autoFocus: 'first-tabbable', disableClose: true,
+      })
+      .closed.subscribe(result => {
+        if (!result) return;
+        if (result.kind === 'approved') this.flash(`Retorno registrado: #${result.code}`);
+        else this.error.set(result.message);
+        this.refreshAfterCancellation(voucherId);
+      });
+  }
+
+  openReject(voucherId: string, c: SpareCancellationItem) {
+    if (c.status !== 'PENDING') return;
+    this.dialog
+      .open<SpareCancellationRejectResult>(SpareCancellationRejectDialog, {
+        data: { item: c } satisfies SpareCancellationRejectDialogData,
+        width: '34rem', maxWidth: '95vw', autoFocus: 'first-tabbable', disableClose: true,
+      })
+      .closed.subscribe(result => {
+        if (!result) return;
+        if (result.kind === 'rejected') this.flash('Solicitud rechazada.');
+        else this.error.set(result.message);
+        this.refreshAfterCancellation(voucherId);
+      });
+  }
 }
