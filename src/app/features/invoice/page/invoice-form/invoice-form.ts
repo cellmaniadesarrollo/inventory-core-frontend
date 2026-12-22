@@ -144,7 +144,7 @@ export class InvoiceForm {
   /** true mientras se muestra el modal de confirmación. */
   readonly confirming = signal(false);
 
-  /** Elección del usuario (null = usar la sugerida). */
+  /** Elección del usuario (null = no imprimir). */
   private readonly printPick = signal<PrintChoice | null>(null);
 
   /** Opciones según lo que lleva la venta: solo se ofrece lo que se va a emitir. */
@@ -159,10 +159,9 @@ export class InvoiceForm {
 
   /** Si el usuario no eligió (o su elección ya no aplica), se sugiere imprimir todo lo que se emite. */
   readonly printChoice = computed<PrintChoice>(() => {
-    const opts = this.printOptions();
     const pick = this.printPick();
-    if (pick && opts.some((o) => o.value === pick)) return pick;
-    return opts[opts.length - 1].value;
+    // Si la opción elegida ya no aplica (p. ej. se quitaron las líneas), vuelve a "No imprimir".
+    return pick && this.printOptions().some((o) => o.value === pick) ? pick : 'NONE';
   });
 
   setPrint(v: string) {
