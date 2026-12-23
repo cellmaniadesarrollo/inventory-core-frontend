@@ -2,7 +2,7 @@ import { Dialog, DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
-import { Observable } from 'rxjs';
+import { map, Observable } from 'rxjs';
 import * as pdfjsLib from 'pdfjs-dist';
 
 import {
@@ -26,6 +26,7 @@ import {
   DocumentTypeOption,
   PaymentMethod,
   PaymentStatus,
+  ProductOption,
   ReceiptDetail,
   ReceiptDetailLine,
   ReceiptFile,
@@ -58,6 +59,17 @@ interface Cell {
   editable: boolean;
   locked: boolean;
   hint: string | null;
+}
+
+interface NewLine {
+  product: ProductOption;
+  quantity: number | null;
+  unitCost: number | null;
+  discount: number;
+  purchaseTaxRate: number | null;
+  salePrice: number | null;
+  warrantyDays: number;
+  serials: string; // uno por línea, solo productos SERIAL
 }
 
 const TABS: { id: TabId; label: string }[] = [
@@ -253,6 +265,20 @@ export class ReceiptDetailDialog {
 
   readonly supplierSub = (s: SupplierOption) =>
     `${s.identificationNumber} · #${s.code}${s.tradeName ? ' · ' + s.tradeName : ''}`;
+
+  // ===== Agregar producto =====
+
+  readonly newLine = signal<NewLine | null>(null);
+
+  readonly searchProducts = (term: string) =>
+    this.api.searchProducts(term).pipe(map(r => r.items));
+
+  readonly productLabel = (p: ProductOption) => p.name;
+
+  readonly productSub = (p: ProductOption) =>
+    [p.sku, p.quality, ...p.models.slice(0, 3).map(m => `${m.brand} ${m.name}`)]
+      .filter(Boolean)
+      .join(' · ');
 
   constructor() {
     this.reload();
@@ -634,6 +660,108 @@ export class ReceiptDetailDialog {
       this.api.removeLine(this.detail()!.id, l.id),
       `Línea ${l.lineNo} quitada`,
     );
+  }
+
+  // ===== Agregar producto (líneas nuevas) =====
+
+  pickProduct(p: ProductOption) {
+    const last = p.lastReceipt;
+
+    this.fieldError.set(null);
+    this.newLine.set({
+      product: p,
+      quantity: 1,
+      unitCost: last ? Number(last.documentUnitCost) : null,
+      discount: 0,
+      purchaseTaxRate: last?.purchaseTaxRate != null ? Number(last.purchaseTaxRate) : null,
+      salePrice: Number(last?.salePrice ?? p.defaults.salePrice),
+      warrantyDays: last?.warrantyDays ?? p.defaults.warrantyDays,
+      serials: '',
+    });
+  }
+
+  setNew<K extends keyof NewLine>(k: K, v: NewLine[K]) {
+    this.newLine.update(n => (n ? { ...n, [k]: v } : n));
+  }
+
+  cancelNew() {
+    this.newLine.set(null);
+    this.fieldError.set(null);
+  }
+
+  private serialList(n: NewLine) {
+    return n.serials
+      .split('\n')
+      .map(s => s.trim().toUpperCase())
+      .filter(Boolean);
+  }
+
+  saveNew() {
+    const n = this.newLine();
+    const d = this.detail();
+
+    if (!n || !d) return;
+
+    const serial = n.product.trackingMode === 'SERIAL';
+    const serials = this.serialList(n);
+
+    if (serial) {
+      if (!serials.length) return this.fieldError.set('Ingresa al menos un IMEI/serial');
+      if (new Set(serials).size !== serials.length) {
+        return this.fieldError.set('Hay seriales repetidos');
+      }
+    } else if (n.quantity === null || !Number.isInteger(n.quantity) || n.quantity < 1) {
+      return this.fieldError.set('La cantidad debe ser un entero mayor o igual a 1');
+    }
+
+    if (n.unitCost === null || n.unitCost < 0) {
+      return this.fieldError.set('Costo unitario no válido');
+    }
+
+    if (n.salePrice === null || n.salePrice < 0) {
+      return this.fieldError.set('Precio de venta no válido');
+    }
+
+    if (!Number.isInteger(n.warrantyDays) || n.warrantyDays < 0) {
+      return this.fieldError.set('Garantía no válida');
+    }
+
+    if (n.purchaseTaxRate !== null && (n.purchaseTaxRate < 0 || n.purchaseTaxRate > 100)) {
+      return this.fieldError.set('El IVA debe estar entre 0 y 100');
+    }
+
+    const qty = serial ? serials.length : n.quantity!;
+
+    // Los flags de facturación, impuesto y precio de instalación los toma
+    // el servidor del producto, igual que en addLine del backend.
+    const body: Record<string, unknown> = {
+      expectedUpdatedAt: d.updatedAt,
+      productId: n.product.id,
+      quantity: qty,
+      unitCost: n.unitCost,
+      ...(n.discount > 0 ? { discount: n.discount } : {}),
+      ...(n.purchaseTaxRate !== null ? { purchaseTaxRate: n.purchaseTaxRate } : {}),
+      salePrice: n.salePrice,
+      warrantyDays: n.warrantyDays,
+      ...(serial ? { units: serials.map(s => ({ serials: [s] })) } : {}),
+    };
+
+    this.fieldError.set(null);
+    this.saving.set(true);
+
+    this.api.addLine(d.id, body).subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.newLine.set(null);
+        this.changed = true;
+        this.flash('Producto agregado');
+        this.reload();
+      },
+      error: e => {
+        this.saving.set(false);
+        this.fieldError.set(this.message(e, 'No se pudo agregar el producto'));
+      },
+    });
   }
 
   // ===== Miniaturas PDF =====

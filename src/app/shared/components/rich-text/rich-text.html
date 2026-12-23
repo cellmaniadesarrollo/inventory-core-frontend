@@ -1,0 +1,18 @@
+<div
+    class="overflow-hidden rounded-xl border border-border bg-surface focus-within:ring-2 focus-within:ring-primary/20">
+    <div class="flex flex-wrap items-center gap-0.5 border-b border-border/60 bg-surface-hover/50 px-1.5 py-1">
+        @for (b of buttons; track b.title) {
+        @if (b.sep) { <span class="mx-1 h-4 w-px bg-border"></span> }
+        <button type="button" [attr.title]="b.title" [attr.aria-label]="b.title" (mousedown)="$event.preventDefault()"
+            (click)="b.run(this)"
+            class="flex h-8 min-w-8 cursor-pointer items-center justify-center rounded-lg px-1.5 text-xs text-body transition-colors hover:bg-surface hover:text-primary">
+            <span [class]="b.cls">{{ b.label }}</span>
+        </button>
+        }
+    </div>
+
+    <div #editor contenteditable="true" role="textbox" aria-multiline="true" [attr.data-placeholder]="placeholder()"
+        (input)="onInput()" (focus)="onFocus()" (blur)="onTouched()" (paste)="onPaste($event)"
+        class="rt-content min-h-28 max-h-72 overflow-y-auto px-3 py-2.5 text-sm text-heading outline-none empty:before:text-text-subtle empty:before:content-[attr(data-placeholder)]">
+    </div>
+</div>

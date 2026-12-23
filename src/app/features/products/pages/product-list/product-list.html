@@ -105,7 +105,8 @@
         }
 
         <div>
-          <label for="f-spec" class="mb-1 block text-[11px] font-medium text-text-subtle uppercase tracking-wider">Especificación</label>
+          <label for="f-spec"
+            class="mb-1 block text-[11px] font-medium text-text-subtle uppercase tracking-wider">Especificación</label>
           <select id="f-spec" formControlName="specDefinitionId" class="input-field text-xs py-2">
             <option value="">Todas</option>
             @for (o of specOptions(); track o.id) {
@@ -116,7 +117,8 @@
 
         @if (form.controls.specDefinitionId.value) {
         <div>
-          <label for="f-spec-value" class="mb-1 block text-[11px] font-medium text-text-subtle uppercase tracking-wider">Valor</label>
+          <label for="f-spec-value"
+            class="mb-1 block text-[11px] font-medium text-text-subtle uppercase tracking-wider">Valor</label>
           <select id="f-spec-value" formControlName="specValue" class="input-field text-xs py-2">
             <option value="">Cualquiera</option>
             @for (o of specValueOptions(); track o.id) {
@@ -184,11 +186,9 @@
     <!-- 1. VISTA MÓVIL -->
     <div class="grid grid-cols-1 gap-3.5 md:hidden">
       @for (p of items(); track p.id) {
+      @let sh = shopifyInfo(p.id);
       <article
         class="relative overflow-hidden rounded-2xl border border-border/70 bg-gradient-to-br from-primary/5 via-surface/60 to-surface/50 p-4 pl-5 space-y-3 shadow-sm">
-        <!-- Barra de estado -->
-        
-
         <div class="flex items-start justify-between gap-3">
           <div class="flex items-center gap-3">
             @if (p.imageUrl && !isBroken(p.id)) {
@@ -209,11 +209,22 @@
               <p class="font-mono text-xs text-text-subtle mt-0.5">{{ p.code }} · {{ p.sku }}</p>
             </div>
           </div>
-          <span class="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
-            [class]="p.status ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-red-500/15 text-red-600 dark:text-red-400'">
-            <span class="h-1.5 w-1.5 rounded-full" [class]="p.status ? 'bg-emerald-500' : 'bg-red-500'"></span>
-            {{ p.status ? 'Activo' : 'Inactivo' }}
-          </span>
+          <div class="flex flex-col items-end gap-1 shrink-0">
+            <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
+              [class]="p.status ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-red-500/15 text-red-600 dark:text-red-400'">
+              <span class="h-1.5 w-1.5 rounded-full" [class]="p.status ? 'bg-emerald-500' : 'bg-red-500'"></span>
+              {{ p.status ? 'Activo' : 'Inactivo' }}
+            </span>
+            @if (sh) {
+            <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
+              [class]="sh.cls">
+              @if (sh.pending) {
+              <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-current"></span>
+              }
+              Shopify: {{ sh.label }}
+            </span>
+            }
+          </div>
         </div>
 
         <div class="space-y-2 border-t border-border/40 pt-2.5">
@@ -233,7 +244,8 @@
             <span
               class="inline-flex items-center gap-1.5 rounded-full bg-surface px-2.5 py-1 text-[11px] font-semibold text-heading shadow-sm ring-1 ring-border">
               @if (p.color.hex) {
-              <span class="h-3 w-3 rounded-full ring-2 ring-white/70 shadow" [style.background-color]="p.color.hex"></span>
+              <span class="h-3 w-3 rounded-full ring-2 ring-white/70 shadow"
+                [style.background-color]="p.color.hex"></span>
               }
               {{ p.color.name }}
             </span>
@@ -242,8 +254,7 @@
             @if (p.quality) {
             <span
               class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide"
-              [class]="qualityClass(p.quality)"
-              title="Calidad">
+              [class]="qualityClass(p.quality)" title="Calidad">
               <svg class="h-3 w-3" fill="currentColor" viewBox="0 0 24 24">
                 <path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4L12 2z" />
               </svg>
@@ -252,10 +263,8 @@
             }
 
             @if (p.condition) {
-            <span
-              class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold"
-              [class]="conditionClass(p.condition)"
-              title="Condición">
+            <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold"
+              [class]="conditionClass(p.condition)" title="Condición">
               <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
               </svg>
@@ -336,7 +345,7 @@
         }
 
         <!-- Pie: Precio + Acciones -->
-        <div class="flex items-center justify-between border-t border-border/40 pt-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-t border-border/40 pt-2.5">
           <div>
             <span class="text-[10px] text-text-subtle uppercase block">Precio de venta</span>
             <span class="font-extrabold text-emerald-700 dark:text-emerald-300 text-base tabular-nums">
@@ -351,7 +360,24 @@
             }
           </div>
 
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" (click)="openShopify(p)" [disabled]="shopifyInfo(p.id)?.pending"
+              class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold shadow-sm transition-all hover:shadow-md active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+              [class]="shopifyBtnClass(p.id)" [attr.title]="shopifyBtnTitle(p.id)"
+              [attr.aria-label]="shopifyBtnTitle(p.id)">
+              <svg class="h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
+              </svg>
+              <span>
+                @if (shopifyInfo(p.id)?.failed) {
+                Shopify · Reintentar
+                } @else if (shopifyInfo(p.id)?.label; as lbl) {
+                Shopify · {{ lbl }}
+                } @else {
+                Publicar en Shopify
+                }
+              </span>
+            </button>
             <button type="button" (click)="openMovement(p)" [disabled]="p.stock.available <= 0"
               class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-heading shadow-sm transition-all hover:border-primary hover:bg-surface-hover hover:text-primary active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40">
               Sacar stock
@@ -375,10 +401,9 @@
     <!-- 2. VISTA ESCRITORIO -->
     <div class="hidden md:flex flex-col gap-2.5">
       @for (p of items(); track p.id) {
+      @let sh = shopifyInfo(p.id);
       <article
         class="group relative overflow-hidden rounded-2xl border border-border/70 bg-gradient-to-r from-primary/5 via-surface/60 to-surface/50 p-4 pl-5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg">
-        <!-- Barra de estado -->
- 
 
         <div class="flex items-center justify-between gap-6">
 
@@ -408,6 +433,15 @@
                   <span class="h-1.5 w-1.5 rounded-full" [class]="p.status ? 'bg-emerald-500' : 'bg-red-500'"></span>
                   {{ p.status ? 'Activo' : 'Inactivo' }}
                 </span>
+                @if (sh) {
+                <span class="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                  [class]="sh.cls">
+                  @if (sh.pending) {
+                  <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-current"></span>
+                  }
+                  Shopify: {{ sh.label }}
+                </span>
+                }
                 <span class="rounded-md bg-surface-hover px-2 py-0.5 font-mono text-xs font-semibold text-text-subtle">
                   {{ p.code }} <span class="font-normal opacity-70">· SKU: {{ p.sku }}</span>
                 </span>
@@ -439,8 +473,7 @@
                 @if (p.quality) {
                 <span
                   class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide"
-                  [class]="qualityClass(p.quality)"
-                  title="Calidad">
+                  [class]="qualityClass(p.quality)" title="Calidad">
                   <svg class="h-3 w-3" fill="currentColor" viewBox="0 0 24 24">
                     <path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4L12 2z" />
                   </svg>
@@ -449,10 +482,8 @@
                 }
 
                 @if (p.condition) {
-                <span
-                  class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold"
-                  [class]="conditionClass(p.condition)"
-                  title="Condición">
+                <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold"
+                  [class]="conditionClass(p.condition)" title="Condición">
                   <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
                   </svg>
@@ -503,7 +534,8 @@
           <!-- BLOQUE DERECHO: Stock, Precio y Botones de Acción -->
           <div class="flex items-center gap-3 shrink-0 border-l border-border/60 pl-4">
             <!-- Stock Card mini -->
-            <div class="w-52 shrink-0 rounded-xl border border-border/50 bg-surface/80 p-2.5 text-xs space-y-1 shadow-sm">
+            <div
+              class="w-52 shrink-0 rounded-xl border border-border/50 bg-surface/80 p-2.5 text-xs space-y-1 shadow-sm">
               <div class="flex items-center justify-between gap-2">
                 <span class="rounded-full px-2 py-0.5 text-[10px] font-semibold" [class]="stockClass(p.stock.status)">
                   {{ stockLabel(p.stock.status) }}
@@ -521,7 +553,8 @@
               <div class="max-h-24 space-y-1 overflow-y-auto border-t border-border/40 pt-1.5"
                 [attr.title]="branchSummary(p.stockByBranch)">
                 @for (b of p.stockByBranch; track b.branchId) {
-                <div class="flex w-full items-center justify-between gap-2 rounded-md bg-surface-hover px-2 py-1 text-[11px]">
+                <div
+                  class="flex w-full items-center justify-between gap-2 rounded-md bg-surface-hover px-2 py-1 text-[11px]">
                   <span class="truncate text-text-subtle" [attr.title]="b.name">{{ b.name }}</span>
                   <span class="shrink-0 font-semibold text-heading tabular-nums">{{ b.available }}</span>
                 </div>
@@ -544,27 +577,50 @@
               <span class="block text-[10px] text-text-subtle">Instal.: {{ price(p.installationPrice) }}</span>
               }
             </div>
+            <!-- Contenedor de acciones en escritorio -->
+            <div class="flex items-center gap-2 shrink-0">
+              <!-- Shopify -->
+              <button type="button" (click)="openShopify(p)" [disabled]="shopifyInfo(p.id)?.pending"
+                class="flex h-12 min-w-[4.25rem] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border px-2 shadow-sm transition-all hover:shadow-md active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-40"
+                [class]="shopifyBtnClass(p.id)" [attr.title]="shopifyBtnTitle(p.id)" aria-label="Shopify">
+                @if (shopifyStatus().get(p.id)?.publishStatus === 'PUBLISHED') {
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                </svg>
+                } @else {
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round"
+                    d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+                </svg>
+                }
+                <span class="text-[10px] font-semibold leading-none">
+                  {{ shopifyInfo(p.id)?.failed ? 'Reintentar' : 'Shopify' }}
+                </span>
+              </button>
 
-            <!-- Botón Sacar stock -->
-            <button type="button" (click)="openMovement(p)" [disabled]="p.stock.available <= 0"
-              class="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-heading shadow-sm transition-all hover:border-primary hover:bg-surface-hover hover:text-primary hover:shadow-md active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-40"
-              [attr.title]="p.stock.available > 0 ? 'Sacar stock' : 'Sin stock disponible'" aria-label="Sacar stock">
-              <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round"
-                  d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
-              </svg>
-            </button>
+              <!-- Sacar stock -->
+              <button type="button" (click)="openMovement(p)" [disabled]="p.stock.available <= 0"
+                class="flex h-12 min-w-[4.25rem] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border border-border bg-surface px-2 text-heading shadow-sm transition-all hover:border-primary hover:bg-surface-hover hover:text-primary hover:shadow-md active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-40"
+                [attr.title]="p.stock.available > 0 ? 'Sacar stock' : 'Sin stock disponible'" aria-label="Sacar stock">
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round"
+                    d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
+                </svg>
+                <span class="text-[10px] font-semibold leading-none">Stock</span>
+              </button>
 
-            <!-- Botón Ver / editar (Solo Ícono) -->
-            <button type="button" (click)="openDetail(p.id)"
-              class="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-heading shadow-sm transition-all hover:border-primary hover:bg-surface-hover hover:text-primary hover:shadow-md active:scale-[0.96]"
-              title="Ver / editar producto" aria-label="Ver / editar producto">
-              <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round"
-                  d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-              </svg>
-            </button>
+              <!-- Ver / editar -->
+              <button type="button" (click)="openDetail(p.id)"
+                class="flex h-12 min-w-[4.25rem] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border border-border bg-surface px-2 text-heading shadow-sm transition-all hover:border-primary hover:bg-surface-hover hover:text-primary hover:shadow-md active:scale-[0.96]"
+                title="Ver / editar producto" aria-label="Ver / editar producto">
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round"
+                    d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+                <span class="text-[10px] font-semibold leading-none">Editar</span>
+              </button>
+            </div>
           </div>
 
         </div>
@@ -600,12 +656,16 @@
           class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-border transition-all hover:bg-surface-hover hover:text-heading disabled:cursor-not-allowed disabled:opacity-30"
           aria-label="Primera página">«</button>
         <button type="button" (click)="goTo(m.page - 1)" [disabled]="m.page <= 1"
-          class="cursor-pointer rounded-lg border border-border px-2.5 h-8 text-xs font-medium transition-all hover:bg-surface-hover hover:text-heading disabled:cursor-not-allowed disabled:opacity-30">Ant.</button>
-
-        <span class="px-1.5 text-text-subtle font-medium">Pág. {{ m.page }} / {{ m.totalPages || 1 }}</span>
-
+          class="cursor-pointer rounded-lg border border-border px-2.5 h-8 text-xs font-semibold transition-all hover:bg-surface-hover hover:text-heading disabled:cursor-not-allowed disabled:opacity-30">
+          Anterior
+        </button>
+        <span class="px-2.5 font-medium text-heading tabular-nums">
+          {{ m.page }} / {{ m.totalPages }}
+        </span>
         <button type="button" (click)="goTo(m.page + 1)" [disabled]="m.page >= m.totalPages"
-          class="cursor-pointer rounded-lg border border-border px-2.5 h-8 text-xs font-medium transition-all hover:bg-surface-hover hover:text-heading disabled:cursor-not-allowed disabled:opacity-30">Sig.</button>
+          class="cursor-pointer rounded-lg border border-border px-2.5 h-8 text-xs font-semibold transition-all hover:bg-surface-hover hover:text-heading disabled:cursor-not-allowed disabled:opacity-30">
+          Siguiente
+        </button>
         <button type="button" (click)="goTo(m.totalPages)" [disabled]="m.page >= m.totalPages"
           class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-border transition-all hover:bg-surface-hover hover:text-heading disabled:cursor-not-allowed disabled:opacity-30"
           aria-label="Última página">»</button>

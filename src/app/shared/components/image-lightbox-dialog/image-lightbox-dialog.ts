@@ -1,5 +1,5 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, OnDestroy, computed, inject, signal, viewChild } from '@angular/core';
 
 export interface LightboxImage {
   url: string;
@@ -26,7 +26,7 @@ const SWIPE_MIN_DISTANCE = 60;
   templateUrl: './image-lightbox-dialog.html',
   host: { '(window:keydown)': 'onKeydown($event)' },
 })
-export class ImageLightboxDialog {
+export class ImageLightboxDialog implements OnDestroy {
   private readonly dialogRef = inject(DialogRef);
   readonly data = inject<LightboxData>(DIALOG_DATA);
 
@@ -35,6 +35,7 @@ export class ImageLightboxDialog {
 
   readonly currentIndex = signal(this.data.startIndex ?? 0);
   readonly downloading = signal(false);
+  readonly controlsVisible = signal(false);
 
   readonly scale = signal(1);
   readonly tx = signal(0);
@@ -57,6 +58,11 @@ export class ImageLightboxDialog {
   private multiTouch = false;
   private lastTapTime = 0;
   private lastTapPos = { x: 0, y: 0 };
+  private singleTapTimer: ReturnType<typeof setTimeout> | null = null;
+
+  ngOnDestroy() {
+    this.clearSingleTapTimer();
+  }
 
   // ===== Navegación =====
   anterior() {
@@ -141,6 +147,7 @@ export class ImageLightboxDialog {
       this.multiTouch = false;
       this.downPos = { x: event.clientX, y: event.clientY };
     } else if (this.pointers.size === 2) {
+      this.clearSingleTapTimer();
       this.multiTouch = true;
       this.moved = true;
       this.pinchStartDist = this.pointerDistance();
@@ -206,6 +213,7 @@ export class ImageLightboxDialog {
       Math.hypot(event.clientX - this.lastTapPos.x, event.clientY - this.lastTapPos.y) < 30;
 
     if (isDouble) {
+      this.clearSingleTapTimer();
       this.lastTapTime = 0;
       this.smooth.set(true);
       if (this.scale() > MIN_SCALE) {
@@ -217,6 +225,18 @@ export class ImageLightboxDialog {
     } else {
       this.lastTapTime = now;
       this.lastTapPos = { x: event.clientX, y: event.clientY };
+      this.clearSingleTapTimer();
+      this.singleTapTimer = setTimeout(() => {
+        this.controlsVisible.update(v => !v);
+        this.singleTapTimer = null;
+      }, DOUBLE_TAP_MS);
+    }
+  }
+
+  private clearSingleTapTimer() {
+    if (this.singleTapTimer !== null) {
+      clearTimeout(this.singleTapTimer);
+      this.singleTapTimer = null;
     }
   }
 

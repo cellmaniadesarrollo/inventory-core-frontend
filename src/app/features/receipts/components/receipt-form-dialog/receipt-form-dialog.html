@@ -334,10 +334,16 @@
               class="input-field w-20 py-1 text-sm tabular-nums" aria-label="Cantidad de etiquetas" />
           </label>
           }
-          <label class="flex cursor-pointer items-center gap-2 font-semibold text-body">
-            <input type="checkbox" class="h-4 w-4 rounded border-border accent-primary" [formControl]="c.publishToShopify" />
-            Publicar en Shopify
-          </label>
+@if (canPublishShopify(c.product.value!.id)) {
+<label class="flex cursor-pointer items-center gap-2 font-semibold text-body">
+  <input type="checkbox" class="h-4 w-4 rounded border-border accent-primary" [formControl]="c.publishToShopify" />
+  Publicar en Shopify
+</label>
+} @else if (shopifyLabel(c.product.value!.id); as sl) {
+<span class="inline-flex items-center gap-1.5 rounded-full bg-sky-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700 dark:text-sky-300">
+  Ya está en Shopify: {{ sl }}
+</span>
+}
         </div>
         }
 

@@ -31,6 +31,7 @@ export interface PreviewDialogData {
   selector: 'app-pdf-preview-dialog',
   styleUrl: './pdf-preview-dialog.css',
   templateUrl: './pdf-preview-dialog.html',
+  host: { '(window:keydown)': 'onKeydown($event)' },
 })
 export class PdfPreviewDialog {
   readonly dialogRef = inject(DialogRef);
@@ -43,18 +44,18 @@ export class PdfPreviewDialog {
   readonly loading = signal(false);
   readonly rendering = signal(false);
   readonly error = signal<string | null>(null);
+  readonly controlsVisible = signal(false);
 
   readonly currentPage = signal(1);
   readonly totalPages = signal(0);
   readonly zoom = signal(1);
 
   readonly zoomPercent = computed(() => Math.round(this.zoom() * 100));
-  readonly canPrev = computed(() => this.currentPage() > 1 && !this.rendering());
-  readonly canNext = computed(
-    () => this.totalPages() > 0 && this.currentPage() < this.totalPages() && !this.rendering(),
-  );
+  readonly canPrev = computed(() => this.currentPage() > 1);
+  readonly canNext = computed(() => this.totalPages() > 0 && this.currentPage() < this.totalPages());
 
   private pdfDoc: pdfjsLib.PDFDocumentProxy | null = null;
+  private activeRenderTask: pdfjsLib.RenderTask | null = null;
   private renderToken = 0;
 
   constructor() {
@@ -79,6 +80,14 @@ export class PdfPreviewDialog {
     }
   }
 
+  onViewerClick(event: MouseEvent) {
+    // Evita alternar si el usuario estaba seleccionando texto o haciendo clic en un enlace/botón
+    if (window.getSelection()?.toString()) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('a, button')) return;
+    this.controlsVisible.update(v => !v);
+  }
+
   prevPage() {
     if (this.canPrev()) {
       this.currentPage.update(p => p - 1);
@@ -101,6 +110,28 @@ export class PdfPreviewDialog {
 
   resetZoom() {
     this.zoom.set(1);
+  }
+
+  onKeydown(event: KeyboardEvent) {
+    if (!this.data.isPdf || this.loading() || this.error()) return;
+    switch (event.key) {
+      case 'ArrowLeft':
+        this.prevPage();
+        break;
+      case 'ArrowRight':
+        this.nextPage();
+        break;
+      case '+':
+      case '=':
+        this.zoomIn();
+        break;
+      case '-':
+        this.zoomOut();
+        break;
+      case '0':
+        this.resetZoom();
+        break;
+    }
   }
 
   private async loadPdf(): Promise<void> {
@@ -148,6 +179,7 @@ export class PdfPreviewDialog {
     if (!this.pdfDoc) return;
 
     const token = ++this.renderToken;
+    this.activeRenderTask?.cancel();
     this.rendering.set(true);
 
     try {
@@ -155,30 +187,41 @@ export class PdfPreviewDialog {
       if (token !== this.renderToken) return;
 
       const containerWidth = this.viewerRef()?.nativeElement.clientWidth ?? 800;
-      const baseWidth = Math.max(260, Math.min(containerWidth - 32, 820));
+      const baseWidth = Math.max(260, Math.min(containerWidth - 48, 820));
       const baseViewport = page.getViewport({ scale: 1 });
       const fitScale = baseWidth / baseViewport.width;
       const viewport = page.getViewport({ scale: fitScale * zoomMultiplier });
 
-      canvas.width = Math.round(viewport.width);
-      canvas.height = Math.round(viewport.height);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(viewport.width * dpr);
+      canvas.height = Math.round(viewport.height * dpr);
+      canvas.style.width = `${Math.round(viewport.width)}px`;
+      canvas.style.height = `${Math.round(viewport.height)}px`;
 
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
 
-      await page.render({ canvasContext: ctx, viewport, canvas }).promise;
-    } catch {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const task = page.render({ canvasContext: ctx, viewport, canvas });
+      this.activeRenderTask = task;
+      await task.promise;
+    } catch (err: unknown) {
+      const name = (err as { name?: string })?.name;
+      if (name === 'RenderingCancelledException') return;
       if (token === this.renderToken) {
         this.error.set('No se pudo renderizar la página del PDF.');
       }
     } finally {
       if (token === this.renderToken) {
+        this.activeRenderTask = null;
         this.rendering.set(false);
       }
     }
   }
 
   private async cleanupPdf(): Promise<void> {
+    this.activeRenderTask?.cancel();
+    this.activeRenderTask = null;
     if (!this.pdfDoc) return;
     this.pdfDoc.cleanup();
     await this.pdfDoc.loadingTask?.destroy();

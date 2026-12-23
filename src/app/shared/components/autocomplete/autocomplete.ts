@@ -18,7 +18,10 @@ export class Autocomplete<T extends { id: string | number }> {
   /** Si se define, aparece "+ texto" al final de la lista y emite createClicked */
   readonly createLabel = input<string | null>(null);
   readonly invalid = input(false);
-
+  /** Si se define, cada resultado muestra una miniatura (null = placeholder) */
+  readonly image = input<((item: T) => string | null) | null>(null);
+  /** Si se define, muestra una fila de chips debajo del sublabel (ej. modelos compatibles) */
+  readonly chips = input<((item: T) => string[]) | null>(null);
   /** Si es true, al elegir un resultado se emite `picked` y el input se limpia (para ir agregando varios) */
   readonly clearOnSelect = input(false);
   readonly picked = output<T>();

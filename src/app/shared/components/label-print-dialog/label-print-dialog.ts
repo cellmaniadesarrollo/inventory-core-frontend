@@ -1,7 +1,7 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { Component, computed, inject, signal } from '@angular/core';
-import { LabelsService } from '../../services/labels.service';
 import { PRINTERS, PrinterType } from '../../types/label.types';
+import { PrintJobsStore } from '../../services/print-jobs.service';
 
 export interface LabelPrintItem {
   lotId: string;
@@ -9,15 +9,13 @@ export interface LabelPrintItem {
   label?: string;          // nombre del producto
   sku?: string | null;
   models?: string;         // "Samsung A54, Apple iPhone 12"
-  lotCode?: number | null;   // NUEVO
+  lotCode?: number | null;
 }
 
 export interface LabelPrintDialogData {
   items: LabelPrintItem[];
   printer: PrinterType;    // ya no se elige aquí
 }
-
-type RowStatus = 'pending' | 'ok' | 'error';
 
 interface Row {
   lotId: string;
@@ -26,9 +24,7 @@ interface Row {
   models: string;
   cant: number;
   selected: boolean;
-  status: RowStatus;
-  message: string | null;
-  lotCode: number | null;    // NUEVO
+  lotCode: number | null;
 }
 
 const MAX_ITEMS = 50;
@@ -40,7 +36,7 @@ const MAX_CANT = 999;
   templateUrl: './label-print-dialog.html',
 })
 export class LabelPrintDialog {
-  private readonly api = inject(LabelsService);
+  private readonly jobs = inject(PrintJobsStore);
   private readonly dialogRef = inject(DialogRef<void>);
   private readonly input = inject<LabelPrintDialogData>(DIALOG_DATA);
 
@@ -58,22 +54,14 @@ export class LabelPrintDialog {
       models: i.models ?? '',
       cant: i.cant,
       selected: true,
-      status: 'pending' as RowStatus,
-      message: null,
       lotCode: i.lotCode ?? null,
     })),
   );
 
-  /** Lo que se enviaría ahora: marcado y que aún no salió bien */
-  readonly toPrint = computed(() => this.rows().filter(r => r.selected && r.status !== 'ok'));
-  readonly hasFailed = computed(() => this.toPrint().some(r => r.status === 'error'));
-  readonly allDone = computed(() => this.rows().every(r => r.status === 'ok'));
-
-  /** Filas que todavía se pueden marcar o desmarcar */
-  private readonly selectable = computed(() => this.rows().filter(r => r.status !== 'ok'));
+  readonly toPrint = computed(() => this.rows().filter(r => r.selected));
   readonly allSelected = computed(() => {
-    const s = this.selectable();
-    return s.length > 0 && s.every(r => r.selected);
+    const list = this.rows();
+    return list.length > 0 && list.every(r => r.selected);
   });
 
   toggle(index: number) {
@@ -82,7 +70,7 @@ export class LabelPrintDialog {
 
   toggleAll() {
     const value = !this.allSelected();
-    this.rows.update(list => list.map(r => (r.status === 'ok' ? r : { ...r, selected: value })));
+    this.rows.update(list => list.map(r => ({ ...r, selected: value })));
   }
 
   onCant(index: number, event: Event) {
@@ -110,28 +98,13 @@ export class LabelPrintDialog {
     this.error.set(null);
     this.printing.set(true);
 
-    this.api
-      .print({ printer: this.printer(), items: pending.map(r => ({ lotId: r.lotId, cant: r.cant })) })
+    this.jobs
+      .create({ printer: this.printer(), items: pending.map(r => ({ lotId: r.lotId, cant: r.cant })) })
       .subscribe({
-        next: res => {
-          const byLot = new Map(res.items.map(i => [i.lotId, i]));
-          this.rows.update(list =>
-            list.map(r => {
-              const result = byLot.get(r.lotId);
-              if (!result) return r;
-              return {
-                ...r,
-                status: result.ok ? 'ok' : 'error',
-                selected: result.ok ? false : r.selected,
-                message: result.message,
-              };
-            }),
-          );
-          this.printing.set(false);
-        },
+        next: () => this.dialogRef.close(),
         error: err => {
           this.printing.set(false);
-          this.error.set(this.message(err, 'No se pudo enviar la impresión'));
+          this.error.set(this.message(err, 'No se pudo encolar la impresión'));
         },
       });
   }

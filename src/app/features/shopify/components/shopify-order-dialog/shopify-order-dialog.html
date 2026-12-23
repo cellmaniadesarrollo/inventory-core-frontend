@@ -1,0 +1,184 @@
+<div class="surface-card flex max-h-[92dvh] flex-col overflow-hidden rounded-2xl">
+  <!-- Cabecera -->
+  <div class="flex items-center justify-between gap-3 border-b border-border/60 px-5 py-4">
+    <div class="min-w-0">
+      <div class="flex flex-wrap items-center gap-2">
+        <h3 class="text-base font-bold text-heading">Pedido {{ order()?.name ?? '' }}</h3>
+        @if (state(); as st) {
+        <span class="rounded-full px-2 py-0.5 text-[10px] font-semibold" [class]="st.cls">{{ st.label }}</span>
+        <span class="rounded-full bg-surface-hover px-2 py-0.5 text-[10px] font-semibold text-body">{{ fulfillmentLabel() }}</span>
+        }
+      </div>
+      @if (order(); as o) {
+      <p class="text-xs text-text-subtle">{{ o.createdAt | date: 'dd/MM/yyyy HH:mm' : '-0500' }}</p>
+      }
+    </div>
+    <button type="button" (click)="close()" [disabled]="!!busy()" aria-label="Cerrar"
+      class="cursor-pointer rounded-lg p-1.5 text-text-subtle hover:bg-surface-hover hover:text-heading disabled:opacity-40">×</button>
+  </div>
+
+  <div class="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+    @if (notice()) {
+    <div class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-sm text-emerald-700 dark:text-emerald-300" role="status">{{ notice() }}</div>
+    }
+    @if (error()) {
+    <div class="rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-sm text-red-600 dark:text-red-400" role="alert">{{ error() }}</div>
+    }
+
+    @if (loading()) {
+    <div class="animate-pulse space-y-3">
+      <div class="h-20 rounded-xl bg-surface-hover"></div>
+      <div class="h-32 rounded-xl bg-surface-hover"></div>
+    </div>
+    } @else if (order(); as o) {
+
+    @if (o.cancelledAt) {
+    <div class="rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-600 dark:text-red-400">
+      Cancelada el {{ o.cancelledAt | date: 'dd/MM/yyyy HH:mm' : '-0500' }}{{ o.cancelReason ? ' · ' + o.cancelReason : '' }}
+    </div>
+    }
+
+    <!-- Cliente y envío -->
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <section class="space-y-1 rounded-xl border border-border/70 bg-surface/30 p-3.5 text-sm">
+        <h4 class="text-[11px] font-semibold uppercase tracking-wider text-text-subtle">Cliente</h4>
+        @if (o.customer.name || o.customer.email || o.customer.phone) {
+        <p class="font-semibold text-heading">{{ o.customer.name ?? 'Sin nombre' }}</p>
+        @if (o.customer.email) { <p class="text-xs text-body">{{ o.customer.email }}</p> }
+        @if (o.customer.phone) { <p class="text-xs text-body">{{ o.customer.phone }}</p> }
+        } @else {
+        <p class="text-xs text-text-subtle">Sin acceso a datos del cliente: se ven en el admin de Shopify.</p>
+        }
+      </section>
+
+      <section class="space-y-1 rounded-xl border border-border/70 bg-surface/30 p-3.5 text-sm">
+        <h4 class="text-[11px] font-semibold uppercase tracking-wider text-text-subtle">Dirección de envío</h4>
+        @if (o.shippingAddress; as a) {
+        @if (a.name) { <p class="font-semibold text-heading">{{ a.name }}</p> }
+        <p class="text-xs text-body">{{ a.address1 }}{{ a.address2 ? ', ' + a.address2 : '' }}</p>
+        <p class="text-xs text-body">{{ a.city }}{{ a.province ? ', ' + a.province : '' }} {{ a.zip }}</p>
+        <p class="text-xs text-body">{{ a.country }}{{ a.phone ? ' · ' + a.phone : '' }}</p>
+        } @else {
+        <p class="text-xs text-text-subtle">No disponible.</p>
+        }
+      </section>
+    </div>
+
+    @if (o.note) {
+    <p class="rounded-xl bg-surface-hover/60 px-3.5 py-2 text-xs text-body"><b class="text-heading">Nota:</b> {{ o.note }}</p>
+    }
+
+    <!-- Pago y despacho -->
+    <section class="space-y-1.5 rounded-xl border border-border/70 bg-surface/30 p-3.5 text-xs text-body">
+      <h4 class="text-[11px] font-semibold uppercase tracking-wider text-text-subtle">Pago y despacho</h4>
+      <p>Pasarela: <b class="text-heading">{{ o.paymentGateways.join(', ') || '—' }}</b>{{ o.isManualPayment ? ' (pago manual)' : '' }}</p>
+      @if (o.paymentConfirmation; as pc) {
+      <p>Pago confirmado en el sistema el {{ pc.at | date: 'dd/MM/yyyy HH:mm' : '-0500' }}.</p>
+      } @else if (o.paymentState === 'PAID') {
+      <p>Pagada (marcada desde Shopify).</p>
+      }
+      @if (o.shipment; as s) {
+      <p>Despachado el {{ s.at | date: 'dd/MM/yyyy HH:mm' : '-0500' }}
+        @if (s.trackingCompany) { · {{ s.trackingCompany }} }
+        @if (s.trackingNumber) { · Guía
+        @if (s.trackingUrl) { <a [href]="s.trackingUrl" target="_blank" rel="noopener" class="font-semibold text-primary underline">{{ s.trackingNumber }}</a> }
+        @else { <b class="text-heading">{{ s.trackingNumber }}</b> } }
+      </p>
+      }
+    </section>
+
+    <!-- Productos -->
+    <section class="rounded-xl border border-border/70 bg-surface/30 p-3.5">
+      <h4 class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-text-subtle">Productos</h4>
+      <ul class="divide-y divide-border/40 text-xs">
+        @for (l of o.lines; track $index) {
+        <li class="flex flex-wrap items-center justify-between gap-2 py-2">
+          <div class="min-w-0">
+            <p class="truncate font-semibold text-heading">{{ l.erpName ?? l.title }}{{ l.variantTitle ? ' · ' + l.variantTitle : '' }}</p>
+            <p class="font-mono text-[11px] text-text-subtle">{{ l.sku ?? 'Sin SKU' }}</p>
+          </div>
+          <div class="flex items-center gap-3">
+            @if (!l.productId) {
+            <span class="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">No está en el sistema</span>
+            }
+            <span class="tabular-nums text-text-subtle">{{ l.quantity }} × {{ l.price | currency: o.currency }}</span>
+            <span class="w-20 text-right font-semibold tabular-nums text-heading">{{ l.lineTotal | currency: o.currency }}</span>
+          </div>
+        </li>
+        }
+      </ul>
+
+      <dl class="mt-2 space-y-1 border-t border-border/50 pt-2 text-xs tabular-nums">
+        <div class="flex justify-between"><dt class="text-text-subtle">Subtotal</dt><dd>{{ o.totals.subtotal | currency: o.currency }}</dd></div>
+        <div class="flex justify-between"><dt class="text-text-subtle">Envío</dt><dd>{{ o.totals.shipping | currency: o.currency }}</dd></div>
+        <div class="flex justify-between"><dt class="text-text-subtle">Impuestos</dt><dd>{{ o.totals.tax | currency: o.currency }}</dd></div>
+        <div class="flex justify-between text-sm font-bold text-heading"><dt>Total</dt><dd>{{ o.totals.total | currency: o.currency }}</dd></div>
+      </dl>
+    </section>
+
+    <!-- Formulario de despacho -->
+    @if (showFulfill() && o.actions.canFulfill) {
+    <form [formGroup]="fulfillForm" (submit)="$event.preventDefault()"
+      class="space-y-3 rounded-xl border border-primary/30 bg-primary-soft/30 p-3.5">
+      <h4 class="text-[11px] font-semibold uppercase tracking-wider text-text-subtle">Datos del despacho (opcionales)</h4>
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div>
+          <label for="f-track" class="mb-1 block text-xs font-medium text-heading">Número de guía</label>
+          <input id="f-track" class="input-field text-sm" maxlength="100" formControlName="trackingNumber" />
+        </div>
+        <div>
+          <label for="f-comp" class="mb-1 block text-xs font-medium text-heading">Transportista</label>
+          <input id="f-comp" class="input-field text-sm" maxlength="100" formControlName="trackingCompany" placeholder="Servientrega" />
+        </div>
+        <div class="sm:col-span-2">
+          <label for="f-url" class="mb-1 block text-xs font-medium text-heading">Enlace de rastreo</label>
+          <input id="f-url" class="input-field text-sm" formControlName="trackingUrl" placeholder="https://..." />
+        </div>
+      </div>
+      <label class="flex cursor-pointer items-center gap-2 text-sm text-body">
+        <input type="checkbox" class="h-4 w-4 rounded border-border accent-primary" formControlName="notifyCustomer" />
+        Avisar al cliente por correo
+      </label>
+      <p class="text-[11px] text-text-subtle">Se despacha todo lo pendiente del pedido.</p>
+    </form>
+    }
+    }
+  </div>
+
+  <!-- Pie con acciones -->
+  <div class="flex flex-wrap items-center justify-end gap-2 border-t border-border/60 px-5 py-3">
+    <button type="button" (click)="close()" [disabled]="!!busy()"
+      class="cursor-pointer rounded-xl border border-border bg-surface px-4 py-2 text-sm font-semibold text-heading hover:bg-surface-hover disabled:opacity-40">Cerrar</button>
+
+    @if (order(); as o) {
+    @if (o.actions.canConfirmPayment) {
+    @if (!confirmingPay()) {
+    <button type="button" (click)="confirmingPay.set(true)" [disabled]="!!busy()"
+      class="btn-primary rounded-xl px-4 py-2 text-sm font-semibold disabled:opacity-60">Confirmar pago</button>
+    } @else {
+    <span class="text-sm text-body">¿Verificaste el pago de {{ o.totals.total | currency: o.currency }}?</span>
+    <button type="button" (click)="confirmingPay.set(false)" [disabled]="busy() === 'pay'"
+      class="cursor-pointer rounded-xl border border-border px-3 py-2 text-sm font-semibold text-body hover:bg-surface-hover">No</button>
+    <button type="button" (click)="confirmPayment()" [disabled]="busy() === 'pay'"
+      class="btn-primary rounded-xl px-4 py-2 text-sm font-semibold disabled:opacity-60">
+      {{ busy() === 'pay' ? 'Confirmando...' : 'Sí, confirmar' }}
+    </button>
+    }
+    }
+
+    @if (o.actions.canFulfill) {
+    @if (!showFulfill()) {
+    <button type="button" (click)="showFulfill.set(true)" [disabled]="!!busy()"
+      class="btn-primary rounded-xl px-4 py-2 text-sm font-semibold disabled:opacity-60">Despachar</button>
+    } @else {
+    <button type="button" (click)="showFulfill.set(false)" [disabled]="busy() === 'fulfill'"
+      class="cursor-pointer rounded-xl border border-border px-3 py-2 text-sm font-semibold text-body hover:bg-surface-hover">Cancelar</button>
+    <button type="button" (click)="fulfill()" [disabled]="busy() === 'fulfill'"
+      class="btn-primary rounded-xl px-4 py-2 text-sm font-semibold disabled:opacity-60">
+      {{ busy() === 'fulfill' ? 'Despachando...' : 'Confirmar despacho' }}
+    </button>
+    }
+    }
+    }
+  </div>
+</div>

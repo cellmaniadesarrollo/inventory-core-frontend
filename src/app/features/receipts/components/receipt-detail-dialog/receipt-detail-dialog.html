@@ -330,6 +330,73 @@
             </div>
         </div>
         }
+
+        <!-- Agregar producto -->
+        @if (canEdit()) {
+        <section class="space-y-2 rounded-2xl border border-dashed border-primary/30 bg-primary/5 p-3">
+            @if (newLine(); as n) {
+            <div class="flex items-center justify-between gap-2">
+                <h4 class="text-sm font-semibold text-heading">{{ n.product.name }}
+                    <span class="font-mono text-[11px] font-normal text-text-subtle">{{ n.product.sku }}</span></h4>
+                <button type="button" (click)="cancelNew()" [disabled]="saving()"
+                    class="cursor-pointer text-xs font-semibold text-body hover:text-heading">Cancelar</button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                @if (n.product.trackingMode !== 'SERIAL') {
+                <div>
+                    <label class="mb-1 block text-[10px] uppercase tracking-wider text-text-subtle">Cantidad</label>
+                    <input type="number" min="1" step="1" class="input-field px-2 py-1 text-sm" [value]="n.quantity"
+                        (input)="setNew('quantity', $any($event.target).valueAsNumber)" />
+                </div>
+                }
+                <div>
+                    <label class="mb-1 block text-[10px] uppercase tracking-wider text-text-subtle">Costo unit.</label>
+                    <input type="number" min="0" step="0.0001" class="input-field px-2 py-1 text-sm" [value]="n.unitCost"
+                        (input)="setNew('unitCost', $any($event.target).value === '' ? null : +$any($event.target).value)" />
+                </div>
+                <div>
+                    <label class="mb-1 block text-[10px] uppercase tracking-wider text-text-subtle">Descuento</label>
+                    <input type="number" min="0" step="0.01" class="input-field px-2 py-1 text-sm" [value]="n.discount"
+                        (input)="setNew('discount', +$any($event.target).value || 0)" />
+                </div>
+                <div>
+                    <label class="mb-1 block text-[10px] uppercase tracking-wider text-text-subtle">IVA %</label>
+                    <input type="number" min="0" max="100" step="0.01" class="input-field px-2 py-1 text-sm" [value]="n.purchaseTaxRate"
+                        (input)="setNew('purchaseTaxRate', $any($event.target).value === '' ? null : +$any($event.target).value)" />
+                </div>
+                <div>
+                    <label class="mb-1 block text-[10px] uppercase tracking-wider text-text-subtle">P. venta</label>
+                    <input type="number" min="0" step="0.01" class="input-field px-2 py-1 text-sm" [value]="n.salePrice"
+                        (input)="setNew('salePrice', $any($event.target).value === '' ? null : +$any($event.target).value)" />
+                </div>
+                <div>
+                    <label class="mb-1 block text-[10px] uppercase tracking-wider text-text-subtle">Garantía (d)</label>
+                    <input type="number" min="0" step="1" class="input-field px-2 py-1 text-sm" [value]="n.warrantyDays"
+                        (input)="setNew('warrantyDays', +$any($event.target).value || 0)" />
+                </div>
+            </div>
+
+            @if (n.product.trackingMode === 'SERIAL') {
+            <div>
+                <label class="mb-1 block text-[10px] uppercase tracking-wider text-text-subtle">IMEI / seriales (uno por línea)</label>
+                <textarea rows="3" class="input-field font-mono text-xs" [value]="n.serials"
+                    (input)="setNew('serials', $any($event.target).value)"></textarea>
+            </div>
+            }
+
+            @if (fieldError()) { <p class="text-xs text-red-500">{{ fieldError() }}</p> }
+            <button type="button" (click)="saveNew()" [disabled]="saving()"
+                class="btn-primary px-4 py-1.5 text-xs font-semibold">{{ saving() ? 'Agregando...' : 'Agregar al ingreso' }}</button>
+            } @else {
+            <app-autocomplete [searchFn]="searchProducts" [label]="productLabel" [sublabel]="productSub"
+                [clearOnSelect]="true"  
+                placeholder="Agregar producto al ingreso: nombre, SKU, UPC..." ariaLabel="Agregar producto"
+                (picked)="pickProduct($event)" />
+            }
+        </section>
+        }
+
         @for (l of d.lines; track l.id) {
         <article class="space-y-3 rounded-2xl border border-border/70 bg-surface/30 p-3.5">
             <div class="flex items-start gap-2">
