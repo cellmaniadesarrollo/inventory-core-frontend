@@ -1,0 +1,45 @@
+<section class="space-y-3 rounded-2xl border border-border/70 bg-surface/50 p-4 shadow-sm">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h3 class="text-sm font-bold text-heading">Recepción de pedidos (webhooks)</h3>
+      <p class="text-xs text-text-subtle">Shopify avisa al sistema cuando entra, se paga o se cancela un pedido.</p>
+    </div>
+
+    <div class="flex items-center gap-2">
+      @if (loading()) {
+      <span class="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent"></span>
+      } @else if (view(); as v) {
+      <span class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold" [class]="v.cls">{{ v.label }}</span>
+      @if (v.action) {
+      <button type="button" (click)="register()" [disabled]="busy()"
+        class="btn-primary rounded-xl px-3.5 py-2 text-xs font-semibold disabled:opacity-60">
+        {{ busy() ? 'Registrando...' : v.action }}
+      </button>
+      }
+      }
+    </div>
+  </div>
+
+  @if (notice()) {
+  <p class="rounded-xl bg-emerald-500/10 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-300" role="status">{{ notice() }}</p>
+  }
+  @if (error()) {
+  <p class="rounded-xl bg-red-500/10 px-3 py-2 text-xs text-red-600 dark:text-red-400" role="alert">{{ error() }}</p>
+  }
+
+  @if (status(); as s) {
+  @if (s.state !== 'ACTIVE') {
+  <ul class="grid grid-cols-1 gap-1.5 text-xs sm:grid-cols-2">
+    @for (t of s.topics; track t.topic) {
+    <li class="flex items-center justify-between gap-2 rounded-lg bg-surface/70 px-3 py-1.5 ring-1 ring-border/60">
+      <span class="text-heading">{{ topicLabel(t.topic) }}</span>
+      <span [class]="t.upToDate ? 'text-emerald-600' : t.registered ? 'text-amber-600' : 'text-text-subtle'">
+        {{ t.upToDate ? 'Al día' : t.registered ? 'URL vieja' : 'Sin registrar' }}
+      </span>
+    </li>
+    }
+  </ul>
+  }
+  <p class="truncate font-mono text-[10px] text-text-subtle" [attr.title]="s.expectedUrl">{{ s.expectedUrl }}</p>
+  }
+</section>

@@ -1,10 +1,14 @@
-<div class="surface-card flex max-h-[90vh] flex-col overflow-hidden rounded-2xl">
+<div class="surface-card flex max-h-[92dvh] flex-col overflow-hidden rounded-2xl">
   <div class="flex items-center justify-between gap-3 border-b border-border/60 px-5 py-4">
     <div class="min-w-0">
       <h3 class="truncate text-base font-bold text-heading">
-        {{ isUpdate ? 'Actualizar en Shopify' : 'Publicar en Shopify' }}
+        {{ isUpdate() ? 'Actualizar en Shopify' : 'Publicar en Shopify' }}
       </h3>
-      <p class="truncate text-xs text-text-subtle">{{ data.product.name }} · {{ data.product.sku }} · {{ envLabel }}</p>
+      @if (product(); as p) {
+      <p class="truncate text-xs text-text-subtle">{{ p.name }} · {{ p.sku }} · {{ envLabel }}</p>
+      } @else {
+      <p class="truncate text-xs text-text-subtle">Elige el producto a publicar · {{ envLabel }}</p>
+      }
     </div>
     <button type="button" (click)="close()" [disabled]="saving()" aria-label="Cerrar"
       class="cursor-pointer rounded-lg p-1.5 text-text-subtle transition-colors hover:bg-surface-hover hover:text-heading disabled:opacity-40">
@@ -14,53 +18,313 @@
     </button>
   </div>
 
-  <div class="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+  <div class="flex-1 space-y-4 overflow-y-auto px-5 py-4" [class.min-h-80]="canSearch && !prefill()">
     @if (error()) {
-    <div class="rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-sm text-red-600 dark:text-red-400" role="alert">{{ error() }}</div>
+    <div class="flex items-center justify-between gap-3 rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-sm text-red-600 dark:text-red-400" role="alert">
+      <span>{{ error() }}</span>
+      @if (error()!.includes('Recarga el formulario')) {
+      <button type="button" (click)="reloadForm()" class="shrink-0 cursor-pointer rounded-lg border border-red-500/30 px-2.5 py-1 text-xs font-semibold hover:bg-red-500/10">Recargar</button>
+      }
+    </div>
     }
 
-    <p class="text-sm text-text-subtle">
-      Se enviarán a Shopify el precio y el stock actuales del producto.
-      @if (isUpdate) { Para solo actualizarlos, no agregues imágenes. }
-    </p>
-
+    @if (canSearch) {
     <div>
-      <span class="mb-1.5 block text-sm font-medium text-heading">Imágenes (opcional, máx. {{ maxImages }})</span>
-      <label for="images"
-        class="flex cursor-pointer items-center justify-center rounded-xl border border-dashed border-border bg-surface/40 px-4 py-5 text-sm text-text-subtle transition-colors hover:border-primary hover:text-primary"
-        [class.pointer-events-none]="saving() || files().length >= maxImages"
-        [class.opacity-50]="saving() || files().length >= maxImages">
-        Elegir imágenes
-      </label>
-      <input id="images" type="file" accept="image/*" multiple class="sr-only" (change)="onFiles($event)"
-        [disabled]="saving() || files().length >= maxImages" />
+      <span class="mb-1.5 block text-sm font-medium text-heading">Producto</span>
+      <app-autocomplete [searchFn]="searchProducts" [label]="productLabel" [sublabel]="productSub"
+        [image]="productImage" [chips]="productModels" [(value)]="picked"
+        placeholder="Buscar por nombre, SKU, tipo, modelo, marca..." ariaLabel="Buscar producto a publicar" />
+    </div>
+    }
+
+    @if (loadingForm()) {
+    <div class="animate-pulse space-y-3">
+      <div class="h-10 rounded-xl bg-surface-hover"></div>
+      <div class="h-28 rounded-xl bg-surface-hover"></div>
+      <div class="h-10 rounded-xl bg-surface-hover"></div>
+    </div>
+    } @else if (prefill(); as r) {
+
+    @if (inactive()) {
+    <div class="rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-600 dark:text-red-400">
+      El producto está inactivo en inventario: no se puede publicar.
+    </div>
+    }
+
+    @if (r.published; as pub) {
+    <div class="rounded-xl border border-sky-500/30 bg-sky-500/10 px-3.5 py-2.5 text-xs text-sky-700 dark:text-sky-300">
+      Ya existe en Shopify ({{ pub.publishStatus }}): se va a actualizar, no a crear.
+      @if (pub.missing.length) {
+      Le falta: {{ pub.missing.includes('description') ? 'descripción' : '' }}{{ pub.missing.length > 1 ? ' y ' : '' }}{{ pub.missing.includes('images') ? 'imágenes' : '' }}.
+      }
+    </div>
+    }
+
+    <!-- Referencia del sistema (solo lectura) -->
+    <div class="flex flex-wrap gap-2 text-[11px]">
+      <span class="rounded-lg bg-surface/70 px-2.5 py-1 ring-1 ring-border/60">Stock en sistema <b class="text-heading">{{ r.erp.stock }}</b></span>
+      <span class="rounded-lg bg-surface/70 px-2.5 py-1 ring-1 ring-border/60">Precio base <b class="text-heading">{{ r.erp.basePrice ?? '—' }}</b></span>
     </div>
 
-    @if (files().length) {
-    <ul class="divide-y divide-border/50 rounded-xl border border-border/60">
-      @for (f of files(); track $index) {
-      <li class="flex items-center justify-between gap-3 px-3.5 py-2 text-sm">
-        <div class="min-w-0">
-          <p class="truncate text-heading" [attr.title]="f.name">{{ f.name }}</p>
-          <p class="text-xs text-text-subtle">{{ sizeLabel(f) }}</p>
+    <form [formGroup]="form" (submit)="$event.preventDefault()" class="space-y-4">
+
+      <!-- General -->
+      <section class="space-y-3 rounded-xl border border-border/70 bg-surface/30 p-3.5">
+        <h4 class="text-[11px] font-semibold uppercase tracking-wider text-text-subtle">General</h4>
+
+        <div>
+          <label for="sp-title" class="mb-1 block text-xs font-medium text-heading">Título</label>
+          <input id="sp-title" class="input-field text-sm" maxlength="255" formControlName="title" />
         </div>
-        <button type="button" (click)="remove($index)" [disabled]="saving()" aria-label="Quitar imagen"
-          class="cursor-pointer rounded-lg p-1 text-text-subtle transition-colors hover:bg-surface-hover hover:text-heading disabled:opacity-40">
-          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
-      </li>
+
+<div>
+  <span class="mb-1 block text-xs font-medium text-heading">Descripción</span>
+  <app-rich-text formControlName="descriptionHtml" />
+  <p class="mt-1 text-[11px] text-text-subtle">Si la dejas vacía, no se borra la descripción que ya tenga en Shopify.</p>
+</div>
+
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label for="sp-vendor" class="mb-1 block text-xs font-medium text-heading">Proveedor / marca</label>
+            <input id="sp-vendor" class="input-field text-sm" maxlength="255" formControlName="vendor" />
+          </div>
+          <div>
+            <label for="sp-type" class="mb-1 block text-xs font-medium text-heading">Tipo de producto</label>
+            <input id="sp-type" class="input-field text-sm" maxlength="255" formControlName="productType" />
+          </div>
+          <div>
+            <label for="sp-handle" class="mb-1 block text-xs font-medium text-heading">Handle (URL)</label>
+            <input id="sp-handle" class="input-field font-mono text-xs" formControlName="handle" placeholder="pantalla-lenovo-k13" />
+          </div>
+          <div>
+            <label for="sp-status" class="mb-1 block text-xs font-medium text-heading">Estado</label>
+            <select id="sp-status" class="input-field text-sm" formControlName="status">
+              @for (s of r.options.statuses; track s) {
+              <option [value]="s">{{ s === 'ACTIVE' ? 'Activo' : s === 'DRAFT' ? 'Borrador' : 'Archivado' }}</option>
+              }
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label for="sp-tag" class="mb-1 block text-xs font-medium text-heading">Etiquetas</label>
+          <div class="flex flex-wrap gap-1.5 pb-1.5">
+            @for (t of tags(); track t; let i = $index) {
+            <span class="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2.5 py-0.5 text-[11px] font-medium text-primary">
+              {{ t }}
+              <button type="button" (click)="removeTag(i)" [attr.aria-label]="'Quitar ' + t" class="cursor-pointer hover:text-red-600">×</button>
+            </span>
+            }
+          </div>
+          <input #tagInput id="sp-tag" class="input-field text-sm" placeholder="Escribe y presiona Enter"
+            (keydown.enter)="$event.preventDefault(); addTag(tagInput)" (keydown.,)="$event.preventDefault(); addTag(tagInput)" />
+        </div>
+      </section>
+
+      <!-- Precio -->
+      <section class="space-y-3 rounded-xl border border-border/70 bg-surface/30 p-3.5">
+        <h4 class="text-[11px] font-semibold uppercase tracking-wider text-text-subtle">Precio</h4>
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div>
+            <label for="sp-price" class="mb-1 block text-xs font-medium text-heading">Precio de venta</label>
+            <input id="sp-price" inputmode="decimal" class="input-field text-sm tabular-nums" formControlName="price" placeholder="25.00" />
+          </div>
+          <div>
+            <label for="sp-compare" class="mb-1 block text-xs font-medium text-heading">Precio de comparación</label>
+            <input id="sp-compare" inputmode="decimal" class="input-field text-sm tabular-nums" formControlName="compareAtPrice" placeholder="Opcional" />
+          </div>
+          <div>
+            <label for="sp-cost" class="mb-1 block text-xs font-medium text-heading">Costo</label>
+            <input id="sp-cost" inputmode="decimal" class="input-field text-sm tabular-nums" formControlName="cost" placeholder="Opcional" />
+          </div>
+        </div>
+        <label class="flex cursor-pointer items-center gap-2 text-sm text-body">
+          <input type="checkbox" class="h-4 w-4 rounded border-border accent-primary" formControlName="taxable" />
+          Aplica impuesto
+        </label>
+      </section>
+
+      <!-- Inventario -->
+      <section class="space-y-3 rounded-xl border border-border/70 bg-surface/30 p-3.5">
+        <h4 class="text-[11px] font-semibold uppercase tracking-wider text-text-subtle">Inventario</h4>
+
+        <label class="flex cursor-pointer items-center gap-2 text-sm text-body">
+          <input type="checkbox" class="h-4 w-4 rounded border-border accent-primary" formControlName="tracked" />
+          Controlar cantidad en Shopify
+        </label>
+
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label for="sp-qty" class="mb-1 block text-xs font-medium text-heading">Cantidad a enviar (máx. {{ r.erp.stock }})</label>
+            <input id="sp-qty" type="number" min="0" [max]="r.erp.stock" step="1" class="input-field text-sm tabular-nums"
+              formControlName="quantity" [attr.disabled]="form.controls.tracked.value ? null : true" />
+          </div>
+          <div>
+            <label for="sp-policy" class="mb-1 block text-xs font-medium text-heading">Si se agota</label>
+            <select id="sp-policy" class="input-field text-sm" formControlName="inventoryPolicy">
+              <option value="DENY">No vender</option>
+              <option value="CONTINUE">Seguir vendiendo</option>
+            </select>
+          </div>
+          <div>
+            <label for="sp-loc" class="mb-1 block text-xs font-medium text-heading">Ubicación</label>
+            <select id="sp-loc" class="input-field text-sm" formControlName="locationId"
+              [class.border-red-500]="!form.controls.locationId.value">
+              <option value="">Selecciona...</option>
+              @for (l of r.options.locations; track l.id) {
+              <option [value]="l.id">{{ l.name }}</option>
+              }
+            </select>
+          </div>
+          <div>
+            <label for="sp-barcode" class="mb-1 block text-xs font-medium text-heading">Código de barras</label>
+            <input id="sp-barcode" class="input-field text-sm" maxlength="100" formControlName="barcode" placeholder="Opcional" />
+          </div>
+        </div>
+      </section>
+
+      <!-- Envío -->
+      <section class="space-y-3 rounded-xl border border-border/70 bg-surface/30 p-3.5">
+        <h4 class="text-[11px] font-semibold uppercase tracking-wider text-text-subtle">Envío</h4>
+        <label class="flex cursor-pointer items-center gap-2 text-sm text-body">
+          <input type="checkbox" class="h-4 w-4 rounded border-border accent-primary" formControlName="requiresShipping" />
+          Requiere envío
+        </label>
+        <div class="flex gap-2 sm:w-1/2">
+          <div class="flex-1">
+            <label for="sp-weight" class="mb-1 block text-xs font-medium text-heading">Peso</label>
+            <input id="sp-weight" type="number" min="0" step="any" class="input-field text-sm tabular-nums" formControlName="weightValue" placeholder="Opcional" />
+          </div>
+          <div class="w-28">
+            <label for="sp-unit" class="mb-1 block text-xs font-medium text-heading">Unidad</label>
+            <select id="sp-unit" class="input-field text-sm" formControlName="weightUnit">
+              @for (u of r.options.weightUnits; track u) {
+              <option [value]="u">{{ u === 'GRAMS' ? 'g' : 'kg' }}</option>
+              }
+            </select>
+          </div>
+        </div>
+      </section>
+    </form>
+
+    <!-- Canales y colecciones -->
+    <section class="space-y-3 rounded-xl border border-border/70 bg-surface/30 p-3.5">
+      <h4 class="text-[11px] font-semibold uppercase tracking-wider text-text-subtle">Canales y colecciones</h4>
+
+      <div>
+        <span class="mb-1 block text-xs font-medium text-heading">Canales de venta</span>
+        @if (form.controls.status.value === 'ARCHIVED') {
+        <p class="text-[11px] text-text-subtle">Archivado: se retira de todos los canales.</p>
+        } @else {
+        <div class="flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-body">
+          @for (p of r.options.publications; track p.id) {
+          <label class="flex cursor-pointer items-center gap-2">
+            <input type="checkbox" class="h-4 w-4 rounded border-border accent-primary"
+              [checked]="publicationIds().has(p.id)" (change)="toggle(publicationIds, p.id)" />
+            {{ p.name }}
+          </label>
+          } @empty {
+          <span class="text-xs text-text-subtle">No hay canales disponibles.</span>
+          }
+        </div>
+        }
+      </div>
+
+      <div>
+        <span class="mb-1 block text-xs font-medium text-heading">Colecciones</span>
+        <div class="flex max-h-28 flex-wrap gap-x-4 gap-y-1.5 overflow-y-auto text-sm text-body">
+          @for (c of r.options.collections; track c.id) {
+          <label class="flex cursor-pointer items-center gap-2">
+            <input type="checkbox" class="h-4 w-4 rounded border-border accent-primary"
+              [checked]="collectionIds().has(c.id)" (change)="toggle(collectionIds, c.id)" />
+            {{ c.title }}
+          </label>
+          } @empty {
+          <span class="text-xs text-text-subtle">No hay colecciones.</span>
+          }
+        </div>
+      </div>
+    </section>
+
+    <!-- Imágenes -->
+    <section class="space-y-3 rounded-xl border border-border/70 bg-surface/30 p-3.5">
+      <div class="flex items-center justify-between">
+        <h4 class="text-[11px] font-semibold uppercase tracking-wider text-text-subtle">Galería</h4>
+        <span class="text-[11px] text-text-subtle">{{ totalImages() }} / {{ maxImages }}</span>
+      </div>
+
+      @if (gallery().length) {
+      <div class="flex flex-wrap gap-2.5">
+        @for (g of gallery(); track g.key; let i = $index) {
+        <div class="group relative h-20 w-20 shrink-0">
+          @if (g.url) {
+          <img [src]="g.url" alt="" class="h-full w-full rounded-lg border border-border object-cover"
+            [class.ring-2]="i === 0" [class.ring-primary/40]="i === 0" />
+          } @else {
+          <span class="flex h-full w-full items-center justify-center rounded-lg border border-border bg-surface-hover text-[9px] text-text-subtle">Sin vista</span>
+          }
+
+          @if (i === 0) {
+          <span class="absolute left-0.5 top-0.5 rounded bg-primary px-1 text-[9px] font-semibold text-white">Principal</span>
+          }
+          @if (g.file) {
+          <span class="absolute inset-x-0 bottom-0 rounded-b-lg bg-black/65 text-center text-[9px] font-semibold text-white">Nueva</span>
+          }
+
+          <button type="button" (click)="removeImage(i)" [disabled]="saving()" aria-label="Quitar imagen"
+            class="absolute -right-1.5 -top-1.5 flex h-5 w-5 cursor-pointer items-center justify-center rounded-full bg-black/70 text-xs text-white hover:bg-red-600">×</button>
+
+          <div class="absolute inset-x-0 bottom-4 flex justify-between px-0.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
+            <button type="button" (click)="moveImage(i, -1)" [disabled]="i === 0 || saving()" aria-label="Mover antes"
+              class="cursor-pointer rounded bg-black/60 px-1 text-xs text-white disabled:opacity-30">‹</button>
+            <button type="button" (click)="moveImage(i, 1)" [disabled]="i === gallery().length - 1 || saving()" aria-label="Mover después"
+              class="cursor-pointer rounded bg-black/60 px-1 text-xs text-white disabled:opacity-30">›</button>
+          </div>
+        </div>
+        }
+      </div>
+      } @else {
+      <p class="text-xs text-text-subtle">Sin imágenes en la galería.</p>
       }
-    </ul>
+
+      @if (erpAvailable().length) {
+      <div>
+        <span class="mb-1 block text-xs font-medium text-heading">Imágenes del sistema por agregar</span>
+        <div class="flex flex-wrap gap-2">
+          @for (img of erpAvailable(); track img.id) {
+          <button type="button" (click)="addErpImage(img)" [disabled]="totalImages() >= maxImages || saving()"
+            [attr.title]="'Agregar ' + img.fileName"
+            class="relative h-14 w-14 cursor-pointer overflow-hidden rounded-lg border border-dashed border-border opacity-80 transition-all hover:border-primary hover:opacity-100 disabled:cursor-not-allowed disabled:opacity-40">
+            @if (img.url) {
+            <img [src]="img.url" [alt]="img.fileName" class="h-full w-full object-cover" />
+            }
+            <span class="absolute inset-0 flex items-center justify-center bg-black/30 text-lg font-bold text-white">+</span>
+          </button>
+          }
+        </div>
+      </div>
+      }
+
+      <div>
+        <label for="images"
+          class="flex cursor-pointer items-center justify-center rounded-xl border border-dashed border-border bg-surface/40 px-4 py-4 text-sm text-text-subtle transition-colors hover:border-primary hover:text-primary"
+          [class.pointer-events-none]="saving() || totalImages() >= maxImages"
+          [class.opacity-50]="saving() || totalImages() >= maxImages">
+          Subir imágenes nuevas (máx. 5 MB c/u)
+        </label>
+        <input id="images" type="file" accept="image/*" multiple class="sr-only" (change)="onFiles($event)"
+          [disabled]="saving() || totalImages() >= maxImages" />
+      </div>
+    </section>
     }
   </div>
 
   <div class="flex items-center justify-end gap-2 border-t border-border/60 px-5 py-3">
     <button type="button" (click)="close()" [disabled]="saving()"
       class="cursor-pointer rounded-xl border border-border bg-surface px-4 py-2 text-sm font-semibold text-heading hover:bg-surface-hover disabled:opacity-40">Cancelar</button>
-    <button type="button" (click)="save()" [disabled]="saving()" class="btn-primary rounded-xl px-4 py-2 text-sm font-semibold disabled:opacity-60">
-      {{ saving() ? 'Enviando...' : (isUpdate ? 'Actualizar' : 'Publicar') }}
+    <button type="button" (click)="save()" [disabled]="saving() || !prefill() || inactive()"
+      class="btn-primary rounded-xl px-4 py-2 text-sm font-semibold disabled:opacity-60">
+      {{ saving() ? 'Enviando...' : (isUpdate() ? 'Actualizar' : 'Publicar') }}
     </button>
   </div>
 </div>

@@ -1,7 +1,8 @@
 import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { FormControl } from '@angular/forms';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { EMPTY, catchError, switchMap } from 'rxjs';
 import { ProductsService } from '../../services/products.service';
 import { Dialog, DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { AuditEntry, BillingMode, BranchStock, CompatModel, NewDataResponse, PageMeta, ProductDetail, UpdateProductRequest } from '../../types/product.types';
@@ -12,6 +13,15 @@ import { PRODUCT_HELP } from '../product-help';
 import { SpecPicker, SelectedSpec } from '../spec-picker/spec-picker';
 import { CatalogField } from '../catalog-field/catalog-field';
 import { CatalogKey } from '../../types/catalog.types';
+import { ShopifyProductsService } from '../../../shopify/services/shopify-products.service';
+import { ShopifyPublishDialog } from '../../../shopify/components/shopify-publish-dialog/shopify-publish-dialog';
+import {
+  ShopifyEnvironment,
+  ShopifyProductItem,
+  ShopifyProductStatus,
+  ShopifyPublishDialogData,
+  ShopifyPublishResult,
+} from '../../../shopify/types/shopify.types';
 
 // 1. Tipos base
 type EditKey =
@@ -144,6 +154,8 @@ const SELECT_PLACEHOLDERS: Partial<Record<EditKey, string>> = {
 })
 export class ProductDetailDialog {
   private readonly service = inject(ProductsService);
+  private readonly shopify = inject(ShopifyProductsService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly dialogRef = inject(DialogRef<boolean>);
   private readonly dialog = inject(Dialog);
   private readonly input = inject<{ id: string }>(DIALOG_DATA);
@@ -161,6 +173,35 @@ export class ProductDetailDialog {
   readonly error = signal<string | null>(null);
   readonly notice = signal<string | null>(null);
   readonly tab = signal<TabId>('data');
+
+  // Shopify
+  // TODO: usa el mismo ambiente que en la lista (selector global, si lo tienes)
+  readonly shopifyEnv = signal<ShopifyEnvironment>('development');
+  readonly shopifyStatus = signal<ShopifyProductStatus | null>(null);
+  private readonly statusTick = signal(0);
+  private pollTimer: ReturnType<typeof setTimeout> | null = null;
+
+  readonly shopifyInfo = computed(() => {
+    const s = this.shopifyStatus();
+    if (!s) return null;
+
+    const mk = (label: string, cls: string, pending = false) => ({ label, cls, pending });
+
+    switch (s.publishStatus) {
+      case 'PUBLISHED':
+        return mk('Publicado', 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300');
+      case 'DRAFT':
+        return mk('Borrador, falta completar', 'bg-amber-500/15 text-amber-700 dark:text-amber-300');
+      case 'UNPUBLISHED':
+        return mk('Despublicado', 'bg-slate-500/15 text-slate-600 dark:text-slate-300');
+      case 'INCOMPLETE':
+        return mk('En proceso, o con error', 'bg-orange-500/15 text-orange-700 dark:text-orange-300');
+      case 'NOT_PUBLISHED':
+        if (s.requestState === 'PENDING') return mk('Publicándose…', 'bg-sky-500/15 text-sky-700 dark:text-sky-300', true);
+        if (s.requestState === 'FAILED') return mk('Falló la publicación', 'bg-red-500/15 text-red-600 dark:text-red-400');
+        return mk('Sin publicar', 'bg-surface-hover text-text-subtle');
+    }
+  });
 
   // Edición en línea
   readonly editing = signal<EditKey | null>(null);
@@ -211,13 +252,71 @@ export class ProductDetailDialog {
 
   constructor() {
     this.reload();
-    // Libera las URLs blob de las vistas previas al cerrar el diálogo
-    inject(DestroyRef).onDestroy(() => this.pending().forEach(p => URL.revokeObjectURL(p.url)));
+    // Libera las URLs blob de las vistas previas al cerrar el diálogo y limpia el polling de Shopify
+    this.destroyRef.onDestroy(() => {
+      this.pending().forEach(p => URL.revokeObjectURL(p.url));
+      if (this.pollTimer) clearTimeout(this.pollTimer);
+    });
 
     // El search-select emite null al limpiar; el draft usa '' para "sin valor"
     this.catalogControl.valueChanges
       .pipe(takeUntilDestroyed())
       .subscribe(v => this.setDraft(v ?? ''));
+
+    // Consulta el estado de Shopify al abrir, y si está en PENDING repite cada 4 s hasta que cambie
+    toObservable(computed(() => ({ env: this.shopifyEnv(), tick: this.statusTick() })))
+      .pipe(
+        switchMap(({ env }) =>
+          this.shopify.statuses(env, [this.input.id]).pipe(
+            catchError(err => {
+              console.error('[shopify status]', err);
+              return EMPTY;
+            }),
+          ),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe(list => {
+        const s = list[0] ?? null;
+        this.shopifyStatus.set(s);
+        if (this.pollTimer) clearTimeout(this.pollTimer);
+        if (s?.requestState === 'PENDING') {
+          this.pollTimer = setTimeout(() => this.statusTick.update(n => n + 1), 4000);
+        }
+      });
+  }
+
+  // ===== Shopify =====
+  openShopify() {
+    const d = this.detail();
+    if (!d || this.inactive() || this.shopifyInfo()?.pending) return;
+
+    const s = this.shopifyStatus();
+    const product: ShopifyProductItem = {
+      id: d.id,
+      sku: d.sku,
+      name: d.name.name,
+      basePrice: d.basePrice,
+      published: s?.publishStatus === 'PUBLISHED',
+      publishStatus: s?.publishStatus ?? 'NOT_PUBLISHED',
+      shopifyProductId: s?.shopifyProductId ?? null,
+      lastSyncedAt: s?.lastSyncedAt ?? null,
+    };
+
+    this.dialog
+      .open<ShopifyPublishResult, ShopifyPublishDialogData>(ShopifyPublishDialog, {
+        width: '36rem',
+        maxWidth: '95vw',
+        autoFocus: 'first-tabbable',
+        disableClose: true,
+        data: { environment: this.shopifyEnv(), product },
+      })
+      .closed.subscribe(res => {
+        if (!res) return;
+        this.changed = true; // la lista se recarga al cerrar el detalle
+        this.flash(`Enviado a Shopify: ${d.sku}`);
+        this.statusTick.update(n => n + 1); // vuelve a consultar el estado (queda PENDING hasta que termine)
+      });
   }
 
   catalogOf(key: EditKey): CatalogKey { return CATALOG_BY_FIELD[key]!; }

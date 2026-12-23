@@ -8,6 +8,7 @@ import {
   ShopifyEnvironment,
 } from '../../types/shopify.types';
 import { ShopifyCredentialsDialog } from '../../components/shopify-credentials-dialog/shopify-credentials-dialog';
+import { WebhookStatus } from '../../components/webhook-status/webhook-status';
 interface CardState {
   loading: boolean;
   data: ShopifyCredentialsData | null;
@@ -15,7 +16,7 @@ interface CardState {
 }
 const EMPTY: CardState = { loading: true, data: null, error: null };
 @Component({
-  imports: [DatePipe],
+  imports: [DatePipe, WebhookStatus],
   selector: 'app-shopify-credentials',
   styleUrl: './shopify-credentials.css',
   templateUrl: './shopify-credentials.html',

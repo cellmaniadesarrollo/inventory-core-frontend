@@ -11,4 +11,9 @@ export const SHOPIFY_ROUTES: Routes = [
         loadComponent: () =>
             import('./pages/shopify-products/shopify-products').then(m => m.ShopifyProducts),
     },
+    {
+        path: 'pedidos',
+        loadComponent: () =>
+            import('./pages/shopify-orders/shopify-orders').then(m => m.ShopifyOrders),
+    },
 ];
