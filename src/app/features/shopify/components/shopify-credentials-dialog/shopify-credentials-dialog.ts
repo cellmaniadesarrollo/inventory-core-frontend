@@ -2,7 +2,6 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { ShopifyCredentials } from '../../pages/shopify-credentials/shopify-credentials';
 import { ShopifyService } from '../../services/shopify.service';
 import {
   ShopifyCredentialsData,
@@ -38,6 +37,7 @@ export class ShopifyCredentialsDialog {
     adminAccessToken: new FormControl('', { nonNullable: true }),
     webhookSecret: new FormControl('', { nonNullable: true }),
     storefrontToken: new FormControl('', { nonNullable: true }),
+    manualGatewayNames: new FormControl('Bank Deposit', { nonNullable: true }),
     isActive: new FormControl(true, { nonNullable: true }),
   });
 
@@ -53,8 +53,22 @@ export class ShopifyCredentialsDialog {
       adminAccessToken: '',
       webhookSecret: '',
       storefrontToken: '',
+      manualGatewayNames: c?.manualGatewayNames?.length
+        ? c.manualGatewayNames.join(', ')
+        : 'Bank Deposit',
       isActive: c?.isActive ?? true,
     });
+  }
+
+  private parseGatewayNames(raw: string): string[] {
+    return Array.from(
+      new Set(
+        raw
+          .split(',')
+          .map(name => name.trim())
+          .filter(Boolean),
+      ),
+    );
   }
 
   startEdit() {
@@ -94,6 +108,7 @@ export class ShopifyCredentialsDialog {
       environment: this.data.environment,
       shopDomain: v.shopDomain.trim(),
       apiVersion: v.apiVersion.trim(),
+      manualGatewayNames: this.parseGatewayNames(v.manualGatewayNames),
       isActive: v.isActive,
     };
     // Secretos: solo se envían si se escribió algo (si no, el backend conserva los guardados)

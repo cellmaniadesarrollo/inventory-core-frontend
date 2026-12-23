@@ -1,5 +1,5 @@
 import { Dialog } from '@angular/cdk/dialog';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormControl, ReactiveFormsModule } from '@angular/forms';
 import { EMPTY, catchError, debounceTime, distinctUntilChanged, switchMap, tap } from 'rxjs';
@@ -21,6 +21,15 @@ import { ProductDetailDialog } from '../../components/product-detail-dialog/prod
 import { ImageLightboxDialog, LightboxData } from '../../../../shared/components/image-lightbox-dialog/image-lightbox-dialog';
 import { StockVoucherCreated, StockVoucherFormDialogData } from '../../../stock-vouchers/types/stock-voucher.types';
 import { StockVoucherFormDialog } from '../../../stock-vouchers/components/stock-voucher-form-dialog/stock-voucher-form-dialog';
+import { ShopifyProductsService } from '../../../shopify/services/shopify-products.service';
+import { ShopifyPublishDialog } from '../../../shopify/components/shopify-publish-dialog/shopify-publish-dialog';
+import {
+  ShopifyEnvironment,
+  ShopifyProductItem,
+  ShopifyProductStatus,
+  ShopifyPublishDialogData,
+  ShopifyPublishResult,
+} from '../../../shopify/types/shopify.types';
 import { parseLabelQr } from '../../../../shared/utils/qr-label';
 
 const FILTER_KEYS = ['productTypeId', 'kind', 'usageId', 'qualityId', 'conditionId', 'trackingMode', 'stockStatus'] as const;
@@ -135,6 +144,16 @@ export class ProductList {
   private readonly dialog = inject(Dialog);
   private readonly service = inject(ProductsService);
   private readonly fb = inject(FormBuilder);
+
+  private readonly shopify = inject(ShopifyProductsService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  // TODO: conectar con el selector global de ambiente si existe.
+  readonly shopifyEnv = signal<ShopifyEnvironment>('development');
+  readonly shopifyStatus = signal<Map<string, ShopifyProductStatus>>(new Map());
+
+  private readonly statusTick = signal(0);
+  private pollTimer: ReturnType<typeof setTimeout> | null = null;
 
   // ===== Estado =====
   readonly filters = signal<ProductFiltersResponse | null>(null); // new-data: tipos, clases, usos, calidades
@@ -269,6 +288,49 @@ export class ProductList {
     this.search.valueChanges
       .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed())
       .subscribe(() => this.applyFilters());
+
+    // ===== Shopify: consulta y actualización de estados =====
+    toObservable(
+      computed(() => ({
+        ids: this.items().map(p => p.id),
+        env: this.shopifyEnv(),
+        tick: this.statusTick(),
+      })),
+    )
+      .pipe(
+        switchMap(({ ids, env }) =>
+          ids.length
+            ? this.shopify.statuses(env, ids).pipe(
+              catchError(() => EMPTY),
+            )
+            : EMPTY,
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe(list => {
+        this.shopifyStatus.set(
+          new Map(list.map(s => [s.productId, s])),
+        );
+
+        if (this.pollTimer) {
+          clearTimeout(this.pollTimer);
+          this.pollTimer = null;
+        }
+
+        if (list.some(s => s.requestState === 'PENDING')) {
+          this.pollTimer = setTimeout(
+            () => this.statusTick.update(n => n + 1),
+            4000,
+          );
+        }
+      });
+
+    this.destroyRef.onDestroy(() => {
+      if (this.pollTimer) {
+        clearTimeout(this.pollTimer);
+        this.pollTimer = null;
+      }
+    });
   }
 
   // ===== Filtros =====
@@ -517,4 +579,96 @@ export class ProductList {
   showKind(p: { kind: string; type: { name: string } }): boolean {
     return normalizeKey(this.kindLabel(p.kind)) !== normalizeKey(p.type.name);
   }
+
+  // ===== Shopify =====
+
+  // ===== Shopify =====
+  shopifyInfo(id: string): { label: string; cls: string; failed: boolean; pending: boolean } | null {
+    const s = this.shopifyStatus().get(id);
+    if (!s) return null;
+
+    const base = (label: string, cls: string, extra: Partial<{ failed: boolean; pending: boolean }> = {}) =>
+      ({ label, cls, failed: false, pending: false, ...extra });
+
+    switch (s.publishStatus) {
+      case 'PUBLISHED':
+        return base('Publicado', 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300');
+      case 'DRAFT':
+        return base('Borrador, falta completar', 'bg-amber-500/15 text-amber-700 dark:text-amber-300');
+      case 'UNPUBLISHED':
+        return base('Despublicado', 'bg-slate-500/15 text-slate-600 dark:text-slate-300');
+      case 'INCOMPLETE':
+        return base('En proceso, o con error', 'bg-orange-500/15 text-orange-700 dark:text-orange-300');
+      case 'NOT_PUBLISHED':
+        if (s.requestState === 'PENDING')
+          return base('Publicándose…', 'bg-sky-500/15 text-sky-700 dark:text-sky-300', { pending: true });
+        if (s.requestState === 'FAILED')
+          return base('Falló la publicación', 'bg-red-500/15 text-red-600 dark:text-red-400', { failed: true });
+        return base('Sin publicar', 'bg-surface-hover text-text-subtle');
+    }
+  }
+
+  shopifyBtnClass(id: string): string {
+    const s = this.shopifyStatus().get(id)?.publishStatus;
+    switch (s) {
+      case 'PUBLISHED':
+        return 'border-emerald-500/50 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300';
+      case 'DRAFT':
+        return 'border-amber-500/50 bg-amber-500/15 text-amber-700 dark:text-amber-300';
+      default:
+        return 'border-border bg-surface text-heading';
+    }
+  }
+
+  shopifyBtnTitle(id: string): string {
+    const i = this.shopifyInfo(id);
+    if (!i) return 'Publicar en Shopify';
+    if (i.failed) return 'Reintentar publicación en Shopify';
+    return `Shopify: ${i.label}`;
+  }
+
+  openShopify(p: {
+    id: string;
+    name: string;
+    sku: string;
+    basePrice: string;
+  }) {
+    const s = this.shopifyStatus().get(p.id);
+
+    const product: ShopifyProductItem = {
+      id: p.id,
+      sku: p.sku,
+      name: p.name,
+      basePrice: p.basePrice,
+      published: s?.publishStatus === 'PUBLISHED',
+      publishStatus: s?.publishStatus ?? 'NOT_PUBLISHED',
+      shopifyProductId: s?.shopifyProductId ?? null,
+      lastSyncedAt: s?.lastSyncedAt ?? null,
+    };
+
+    this.dialog
+      .open<ShopifyPublishResult, ShopifyPublishDialogData>(
+        ShopifyPublishDialog,
+        {
+          width: '36rem',
+          maxWidth: '95vw',
+          autoFocus: 'first-tabbable',
+          disableClose: true,
+          data: {
+            environment: this.shopifyEnv(),
+            product,
+          },
+        },
+      )
+      .closed.subscribe(res => {
+        if (!res) return;
+
+        this.notice.set(`Enviado a Shopify: ${p.sku}`);
+        setTimeout(() => this.notice.set(null), 5000);
+
+        // Refresca los estados; queda PENDING hasta que termine.
+        this.statusTick.update(n => n + 1);
+      });
+  }
+
 }

@@ -1,0 +1,50 @@
+ @if (visible().length) {
+    <div class="surface-card fixed bottom-4 left-4 z-[1100] w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl shadow-2xl ring-1 ring-border/50">
+      <button type="button" (click)="toggle()" [attr.aria-expanded]="open()"
+        class="flex w-full cursor-pointer items-center justify-between px-4 py-2.5 text-sm font-semibold text-heading">
+        <span>Impresión {{ totals().sent }}/{{ totals().total }}</span>
+        <span class="text-xs text-body">
+          @if (totals().problems) { <span class="mr-2 text-red-600">{{ totals().problems }} por revisar</span> }
+          {{ open() ? 'Minimizar' : 'Ver' }}
+        </span>
+      </button>
+
+      @if (open()) {
+      <div class="max-h-80 space-y-3 overflow-y-auto border-t border-border px-4 py-3">
+        @for (job of visible(); track job.jobId) {
+        <section class="space-y-1.5">
+          <div class="flex justify-between text-[11px] text-text-subtle">
+            <span>{{ job.printer }} · {{ job.sent }}/{{ job.total }}</span>
+            @if (job.done) {
+            <button type="button" class="cursor-pointer font-semibold" (click)="hide(job.jobId)">Ocultar</button>
+            } @else {
+            <button type="button" class="cursor-pointer font-semibold text-red-600" (click)="store.cancel(job.jobId)">Cancelar pendientes</button>
+            }
+          </div>
+          @for (p of job.products; track p.lotId) {
+          <div class="text-xs">
+            <div class="flex justify-between gap-2">
+              <span class="truncate text-heading" [title]="p.name">{{ p.name }}</span>
+              <span class="shrink-0 text-body">{{ p.text }} {{ p.sent }}/{{ p.total }}</span>
+            </div>
+            @if (p.error) { <p class="text-[11px] text-red-600">{{ p.error }}</p> }
+            @for (b of p.doubtful; track b.id) {
+            <p class="flex gap-2 text-[11px]">
+              <span>¿Salieron {{ b.cant }}?</span>
+              <button type="button" class="cursor-pointer font-semibold text-primary" (click)="store.confirm(b.id)">Sí</button>
+              <button type="button" class="cursor-pointer font-semibold text-primary" (click)="store.reprint(b.id)">No, reimprimir</button>
+            </p>
+            }
+          </div>
+          }
+          @if (job.canRetry) {
+          <button type="button" class="btn-primary rounded-lg px-3 py-1 text-xs font-semibold" (click)="store.retry(job.jobId)">
+            Reintentar y continuar
+          </button>
+          }
+        </section>
+        }
+      </div>
+      }
+    </div>
+    }

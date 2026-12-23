@@ -18,7 +18,6 @@
     </button>
   </div>
 
-  @if (!allDone()) {
   <div class="flex shrink-0 justify-end px-6 pt-4">
     <label class="flex cursor-pointer items-center gap-2 text-xs font-semibold text-body">
       <input type="checkbox" class="h-4 w-4 rounded border-border accent-primary"
@@ -26,15 +25,14 @@
       Seleccionar todas
     </label>
   </div>
-  }
 
   <div class="flex-1 space-y-2 overflow-y-auto px-6 py-4">
     @for (r of rows(); track r.lotId; let i = $index) {
     <div class="flex items-center gap-3 rounded-xl border border-border/70 bg-surface/30 px-3 py-2.5"
-      [class.opacity-60]="!r.selected && r.status !== 'ok'">
+      [class.opacity-60]="!r.selected">
       <input type="checkbox" class="h-4 w-4 shrink-0 rounded border-border accent-primary"
         [checked]="r.selected" (change)="toggle(i)"
-        [disabled]="printing() || r.status === 'ok'" [attr.aria-label]="'Imprimir ' + r.label" />
+        [disabled]="printing()" [attr.aria-label]="'Imprimir ' + r.label" />
       <div class="min-w-0 flex-1">
         <div class="flex flex-wrap items-baseline gap-x-2">
           @if (r.sku) {
@@ -43,21 +41,16 @@
           <span class="truncate text-sm font-semibold text-heading">{{ r.label }}</span>
         </div>
         @if (r.lotCode) {
-<span class="rounded-md bg-surface-hover px-1.5 py-px text-[10px] font-medium text-text-subtle">
-  Lote #{{ r.lotCode }}
-</span>
-}
+        <span class="rounded-md bg-surface-hover px-1.5 py-px text-[10px] font-medium text-text-subtle">
+          Lote #{{ r.lotCode }}
+        </span>
+        }
         @if (r.models) {
         <p class="truncate text-[11px] text-text-subtle" [attr.title]="r.models">{{ r.models }}</p>
         }
-        @if (r.message) {
-        <p class="text-[11px]"
-          [class]="r.status === 'ok' ? 'text-emerald-700 dark:text-emerald-300' : 'text-red-600 dark:text-red-400'">
-          {{ r.message }}</p>
-        }
       </div>
       <input type="number" min="1" max="999" step="1" [value]="r.cant" (input)="onCant(i, $event)"
-        [disabled]="printing() || r.status === 'ok'" [attr.aria-label]="'Cantidad de ' + r.label"
+        [disabled]="printing()" [attr.aria-label]="'Cantidad de ' + r.label"
         class="input-field w-20 py-1.5 text-sm tabular-nums" />
     </div>
     }
@@ -72,14 +65,12 @@
     <div class="flex items-center justify-end gap-2">
       <button type="button" (click)="close()" [disabled]="printing()"
         class="cursor-pointer rounded-xl border border-border px-5 py-2 text-sm font-semibold text-body transition-colors hover:bg-surface-hover hover:text-heading disabled:opacity-50">
-        {{ allDone() ? 'Cerrar' : 'Cancelar' }}
+        Cancelar
       </button>
-      @if (!allDone()) {
       <button type="button" (click)="print()" [disabled]="printing() || !toPrint().length"
         class="btn-primary rounded-xl px-5 py-2 text-sm font-semibold disabled:opacity-60">
-        {{ printing() ? 'Imprimiendo...' : hasFailed() ? 'Reintentar fallidos' : 'Imprimir (' + toPrint().length + ')' }}
+        {{ printing() ? 'Enviando...' : 'Imprimir (' + toPrint().length + ')' }}
       </button>
-      }
     </div>
   </div>
 </div>

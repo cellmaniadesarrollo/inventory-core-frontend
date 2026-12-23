@@ -17,6 +17,9 @@ import { CreateProductResponse } from '../../../products/types/product.types';
 import { ProductFormDialog } from '../../../products/components/product-form-dialog/product-form-dialog';
 import { AccessKeyDialog } from '../access-key-dialog/access-key-dialog';
 import { PRINTERS, PrinterType } from '../../../../shared/types/label.types';
+import { PrintJobsStore } from '../../../../shared/services/print-jobs.service';
+import { ShopifyProductsService } from '../../../shopify/services/shopify-products.service';
+import { ShopifyEnvironment, ShopifyProductStatus } from '../../../shopify/types/shopify.types';
 
 type UnitGroup = FormArray<FormControl<string>>; // un equipo = 1 a 4 seriales
 
@@ -65,8 +68,6 @@ const today = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
-
-
 @Component({
   imports: [ReactiveFormsModule, DecimalPipe, Autocomplete, ImageUpload],
   selector: 'app-receipt-form-dialog',
@@ -77,6 +78,8 @@ export class ReceiptFormDialog {
   private readonly dialogRef = inject(DialogRef<Receipt>);
   private readonly dialog = inject(Dialog);
   private readonly api = inject(ReceiptsService);
+  private readonly shopify = inject(ShopifyProductsService);
+  private readonly printJobs = inject(PrintJobsStore);
 
   /** Se genera al abrir: si el guardado se reintenta, el backend lo trata como el mismo ingreso */
   private readonly clientRequestId = crypto.randomUUID();
@@ -95,6 +98,14 @@ export class ReceiptFormDialog {
 
   readonly printers = PRINTERS;
   readonly printer = signal<PrinterType>('ZEBRA');
+
+  // TODO: mismo ambiente que en la lista y el detalle
+  readonly shopifyEnv = signal<ShopifyEnvironment>('development');
+  readonly shopifyStatuses = signal<Map<string, ShopifyProductStatus>>(new Map());
+
+  private readonly statusRequested = new Set<string>();
+  private statusQueue = new Set<string>();
+  private flushScheduled = false;
 
   readonly form = new FormGroup({
     supplier: new FormControl<SupplierOption | null>(null),
@@ -139,6 +150,57 @@ export class ReceiptFormDialog {
     });
   }
 
+  // ===== Estado en Shopify =====
+  private ensureShopifyStatus(id: string) {
+    if (this.statusRequested.has(id)) return;
+    this.statusRequested.add(id);
+    this.statusQueue.add(id);
+
+    if (this.flushScheduled) return;
+    this.flushScheduled = true;
+    queueMicrotask(() => {
+      this.flushScheduled = false;
+      const ids = [...this.statusQueue];
+      this.statusQueue = new Set();
+      for (let i = 0; i < ids.length; i += 200) this.fetchStatuses(ids.slice(i, i + 200));
+    });
+  }
+
+  private fetchStatuses(ids: string[]) {
+    this.shopify.statuses(this.shopifyEnv(), ids).subscribe({
+      next: list => {
+        this.shopifyStatuses.update(m => {
+          const next = new Map(m);
+          list.forEach(s => next.set(s.productId, s));
+          return next;
+        });
+        // Si ya está en Shopify, la marca queda en false
+        for (const line of this.lines.controls) {
+          const pid = line.controls.product.value?.id;
+          if (pid && !this.canPublishShopify(pid)) line.controls.publishToShopify.setValue(false);
+        }
+      },
+      error: () => ids.forEach(id => this.statusRequested.delete(id)), // permite reintentar
+    });
+  }
+
+  /** true solo si el estado ya llegó y el producto no está en Shopify */
+  canPublishShopify(id: string): boolean {
+    const s = this.shopifyStatuses().get(id);
+    if (!s) return false; // sin estado aún: no se ofrece, evita publicar por error
+    const inShopify =
+      s.publishStatus === 'PUBLISHED' || s.publishStatus === 'DRAFT' || s.requestState === 'PENDING';
+    return !inShopify;
+  }
+
+  /** Texto cuando ya está en Shopify; null si aún no hay estado o puede publicarse */
+  shopifyLabel(id: string): string | null {
+    const s = this.shopifyStatuses().get(id);
+    if (!s || this.canPublishShopify(id)) return null;
+    if (s.requestState === 'PENDING') return 'publicándose';
+    return s.publishStatus === 'DRAFT' ? 'borrador' : 'publicado';
+  }
+
   setPrinter(v: string) { this.printer.set(v as PrinterType); }
 
   /** Marca la línea y precarga la cantidad de etiquetas con la de la línea */
@@ -163,7 +225,7 @@ export class ReceiptFormDialog {
   // ===== Crear proveedor / producto desde el buscador =====
   createSupplier() {
     this.dialog
-      .open<Supplier>(SupplierFormDialog, { width: '40rem', maxWidth: '95vw', autoFocus: 'first-tabbable', disableClose: true, })
+      .open<Supplier>(SupplierFormDialog, { width: '40rem', maxWidth: '95vw', autoFocus: 'first-tabbable', disableClose: true })
       .closed.subscribe(s => { if (s) this.form.controls.supplier.setValue(s); });
   }
 
@@ -217,6 +279,7 @@ export class ReceiptFormDialog {
     // Valor actual del producto; si la opción no lo trae (producto recién creado), queda vacío
     c.installationPrice.setValue(p.installationPrice != null ? Number(p.installationPrice) : null);
     c.publishToShopify.setValue(false);
+    this.ensureShopifyStatus(p.id);
     c.hasTax.setValue(d.hasTax);
     c.priceIncludesTax.setValue(d.priceIncludesTax);
     c.billableInSales.setValue(last?.billableInSales ?? d.billableInSales);
@@ -284,14 +347,12 @@ export class ReceiptFormDialog {
     return round2(Math.max((v.quantity || 0) * (v.unitCost || 0) - (v.discount || 0), 0));
   }
 
-
-
   totals() {
     let subtotal = 0;
     const baseByRate = new Map<number, number>();
 
     for (const line of this.lines.controls) {
-      const s = this.lineSubtotal(line);          // ya redondeado a 2 decimales
+      const s = this.lineSubtotal(line); // ya redondeado a 2 decimales
       const rate = line.getRawValue().purchaseTaxRate || 0;
       subtotal += s;
       baseByRate.set(rate, (baseByRate.get(rate) ?? 0) + s);
@@ -327,7 +388,10 @@ export class ReceiptFormDialog {
         proofs: proofFiles, // el servicio debe mapear a proof_0, proof_1, ...
       })
       .subscribe({
-        next: r => this.dialogRef.close(r),
+        next: r => {
+          if (this.labeledLines().length) this.printJobs.refresh(); // solo si se pidió imprimir
+          this.dialogRef.close(r);
+        },
         error: e => {
           this.saving.set(false);
           this.error.set(this.message(e, 'No se pudo registrar el ingreso'));
@@ -498,7 +562,7 @@ export class ReceiptFormDialog {
           billableInRepairOrders: l.billableInRepairOrders,
           // Solo se envía si cambió: así no se pisa el producto con un valor viejo
           ...(install !== original ? { installationPrice: install } : {}),
-          ...(l.publishToShopify ? { publishToShopify: true } : {}),
+          ...(l.publishToShopify && this.canPublishShopify(l.product!.id) ? { publishToShopify: true } : {}),
           ...(serial ? { units: l.units.map(u => ({ serials: u.map(s => s.trim()) })) } : {}),
           ...(src ? { supplierDescription: src.description, supplierQuantity: src.quantity } : {}),
           ...common,
