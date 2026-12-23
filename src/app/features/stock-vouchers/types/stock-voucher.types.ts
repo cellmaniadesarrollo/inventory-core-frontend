@@ -128,6 +128,28 @@ export type VoucherSortBy = 'createdAt' | 'code';
 /** Asumido: confirmar valores con el backend */
 export type ReturnStatus = 'NONE' | 'PARTIAL' | 'FULL';
 
+/** FROM: retorno de la orden donante (el repuesto salió hacia otra orden). TO: salida a la orden receptora (el repuesto vino de otra orden). */
+export type TransferRole = 'FROM' | 'TO';
+
+/** Traspaso en el listado: solo trae la "otra" orden */
+export interface VoucherListTransfer {
+    id: string;
+    role: TransferRole;
+    otherOrderId: number | null;
+    otherOrderNumber: number | null; // número visible; null si la orden aún no se sincronizó
+}
+
+/** Traspaso en el detalle: trae ambas órdenes */
+export interface VoucherDetailTransfer {
+    id: string;
+    role: TransferRole;
+    fromOrderId: number;
+    fromOrderNumber: number | null;
+    toOrderId: number;
+    toOrderNumber: number | null;
+    quantity: number;
+}
+
 export interface VoucherListItem {
     id: string;
     code: number;
@@ -149,9 +171,11 @@ export interface VoucherListItem {
     returnCount: number;
     photoCount: number;
     canReturn: boolean;                              // única condición para mostrar el botón
-    returnBlock: string | null;                      // motivo por el que no (p. ej. 'IS_RETURN')
+    returnBlock: string | null;                      // motivo por el que no (p. ej. 'IS_RETURN', 'TRANSFER')
+    transfer: VoucherListTransfer | null;            // null si el vale no viene de un traspaso
+    pendingCancellations: number;
     createdAt: string;                               // ISO UTC
-    review: VoucherReview | null;  
+    review: VoucherReview | null;
 }
 
 export interface VoucherListFilters {
@@ -175,6 +199,8 @@ export interface ListVouchersQuery {
     to: string;
     sortBy: VoucherSortBy;
     sortDir: 'ASC' | 'DESC';
+    transferOnly?: boolean; // opcional: solo vales de traspaso
+    cancelPending?: boolean;
 }
 
 // GET /stock-vouchers/:id
@@ -232,6 +258,9 @@ export interface VoucherDetail {
     note: string | null;
     review: VoucherReviewDetail | null;
     createdAt: string;
+    canReturn?: boolean;                  // el backend ya lo envía en el detalle
+    returnBlock?: string | null;          // 'TRANSFER' cuando viene de un traspaso
+    transfer: VoucherDetailTransfer | null;
     lines: VoucherDetailLine[];
 }
 
@@ -242,7 +271,7 @@ export interface StockVoucherReturnDialogData { voucher: VoucherDetail }
 
 export interface VoucherReview {
     status: ReviewStatus;
-    autoAccepted: boolean;             // true: la aceptó el sistema (orden entregada)
+    autoAccepted: boolean;             // true: la aprobó el sistema (orden entregada)
     reviewedBy: VoucherPerson | null;  // null si está pendiente o fue automática
     reviewedAt: string | null;
     note: string | null;

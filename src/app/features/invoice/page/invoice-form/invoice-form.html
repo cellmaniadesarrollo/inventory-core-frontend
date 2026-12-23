@@ -128,7 +128,7 @@
 
                   <span class="block text-xs text-text-subtle">
                     {{ c.product.sku }} · Lote {{ c.lot.code }}
-                    @if (c.unit) { · Serial {{ c.unit.serial }} }
+                    @if (c.unit) { · IDENTIFICADOR: {{ c.unit.serial }} }
                     @if (c.lot.warrantyDays > 0) { · Garantía {{ c.lot.warrantyDays }} días }
                   </span>
                 </span>

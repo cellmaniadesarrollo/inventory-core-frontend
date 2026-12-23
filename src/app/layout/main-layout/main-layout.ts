@@ -93,12 +93,12 @@ export class MainLayout {
       roles: (ACCESS as Record<string, readonly string[] | undefined>)['transfers'] ?? ACCESS.movements,
     },
     { label: 'Firmas', path: '/firmas', icon: ICONS.signature, roles: ACCESS.signature },
-    {
-      label: 'Cancelaciones',
-      path: '/movimientos/cancelaciones',
-      icon: ICONS.cancellations,
-      roles: (ACCESS as Record<string, readonly string[] | undefined>)['cancellations'] ?? ACCESS.movements,
-    },
+    // {
+    //   label: 'Cancelaciones',
+    //   path: '/movimientos/cancelaciones',
+    //   icon: ICONS.cancellations,
+    //   roles: (ACCESS as Record<string, readonly string[] | undefined>)['cancellations'] ?? ACCESS.movements,
+    // },
     {
       label: 'Shopify',
       icon: ICONS.shopify,

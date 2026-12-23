@@ -30,6 +30,7 @@ import {
   ShopifyPublishDialogData,
   ShopifyPublishResult,
 } from '../../../shopify/types/shopify.types';
+import { parseLabelQr } from '../../../../shared/utils/qr-label';
 
 const FILTER_KEYS = ['productTypeId', 'kind', 'usageId', 'qualityId', 'conditionId', 'trackingMode', 'stockStatus'] as const;
 type FilterKey = (typeof FILTER_KEYS)[number];
@@ -337,17 +338,35 @@ export class ProductList {
   // Los filtros vacíos no se incluyen en el query (no se envían).
   private applyFilters() {
     const v = this.form.getRawValue();
-    const search = this.search.value.trim();
+    const raw = this.search.value.trim();
+
+    const label = parseLabelQr(raw);
+    const search = label ? label.sku : raw;
+
+    // Si vino de un escáner, dejamos solo el SKU visible en el input
+    if (label && raw !== label.sku) {
+      this.search.setValue(label.sku, { emitEvent: false });
+    }
+
     this.query.update(q => {
-      const next: ProductListQuery = { page: 1, limit: q.limit, sortBy: q.sortBy, sortDir: q.sortDir };
+      const next: ProductListQuery = {
+        page: 1,
+        limit: q.limit,
+        sortBy: q.sortBy,
+        sortDir: q.sortDir,
+      };
+
       if (search) next.search = search;
+
       for (const key of FILTER_KEYS) {
         if (v[key]) next[key] = v[key];
       }
+
       if (v.specDefinitionId) {
         next.specDefinitionId = v.specDefinitionId;
         if (v.specValue) next.specValue = v.specValue;
       }
+
       return JSON.stringify(next) === JSON.stringify(q) ? q : next;
     });
   }

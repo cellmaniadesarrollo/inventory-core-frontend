@@ -33,7 +33,7 @@ import { buildLabelItems } from '../../utils/label-items';
 import { LabelPrintDialog, LabelPrintDialogData } from '../../../../shared/components/label-print-dialog/label-print-dialog';
 import { PdfPreviewDialog, PreviewDialogData } from '../../../../shared/components/pdf-preview-dialog/pdf-preview-dialog';
 import { ImageLightboxDialog, LightboxData } from '../../../../shared/components/image-lightbox-dialog/image-lightbox-dialog';
-
+import { parseLabelQr } from '../../../../shared/utils/qr-label';
 
 const STATUS_CLASS: Record<ReceiptStatus, string> = {
   REGISTERED: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
@@ -129,12 +129,21 @@ export class ReceiptList {
   });
 
   constructor() {
-    this.search.valueChanges
-      .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed())
-      .subscribe(v => {
-        this.searchText.set(v);
-        this.patch({ search: v.trim(), page: 1 });
-      });
+  this.search.valueChanges
+    .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed())
+    .subscribe(v => {
+      const raw = v.trim();
+      const label = parseLabelQr(raw);
+      const search = label ? label.sku : raw;
+
+      // Si vino de un escáner, dejamos solo el SKU visible en el input
+      if (label && raw !== label.sku) {
+        this.search.setValue(label.sku, { emitEvent: false });
+      }
+
+      this.searchText.set(search);
+      this.patch({ search, page: 1 });
+    });
 
     // Cada cambio de filtros (o recarga) cancela la petición anterior.
     // Los filtros del backend se piden solo hasta que llegan una vez.
