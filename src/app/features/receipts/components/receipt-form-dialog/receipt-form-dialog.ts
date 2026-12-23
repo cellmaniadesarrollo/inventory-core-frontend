@@ -17,6 +17,7 @@ import { CreateProductResponse } from '../../../products/types/product.types';
 import { ProductFormDialog } from '../../../products/components/product-form-dialog/product-form-dialog';
 import { AccessKeyDialog } from '../access-key-dialog/access-key-dialog';
 import { PRINTERS, PrinterType } from '../../../../shared/types/label.types';
+import { PrintJobsStore } from '../../../../shared/services/print-jobs.service';
 import { ShopifyProductsService } from '../../../shopify/services/shopify-products.service';
 import { ShopifyEnvironment, ShopifyProductStatus } from '../../../shopify/types/shopify.types';
 
@@ -78,6 +79,7 @@ export class ReceiptFormDialog {
   private readonly dialog = inject(Dialog);
   private readonly api = inject(ReceiptsService);
   private readonly shopify = inject(ShopifyProductsService);
+  private readonly printJobs = inject(PrintJobsStore);
 
   /** Se genera al abrir: si el guardado se reintenta, el backend lo trata como el mismo ingreso */
   private readonly clientRequestId = crypto.randomUUID();
@@ -386,7 +388,10 @@ export class ReceiptFormDialog {
         proofs: proofFiles, // el servicio debe mapear a proof_0, proof_1, ...
       })
       .subscribe({
-        next: r => this.dialogRef.close(r),
+        next: r => {
+          if (this.labeledLines().length) this.printJobs.refresh(); // solo si se pidió imprimir
+          this.dialogRef.close(r);
+        },
         error: e => {
           this.saving.set(false);
           this.error.set(this.message(e, 'No se pudo registrar el ingreso'));
