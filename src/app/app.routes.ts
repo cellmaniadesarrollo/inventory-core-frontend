@@ -77,6 +77,8 @@ export const routes: Routes = [
             },
             {
                 path: 'shopify',
+                canActivate: [roleGuard],
+                data: { roles: ACCESS.shopify },
                 loadChildren: () => import('./features/shopify/shopify.routes').then(m => m.SHOPIFY_ROUTES),
             },
             {
