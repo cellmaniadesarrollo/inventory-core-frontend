@@ -7,6 +7,7 @@ export const GROUPS = {
   VENDEDOR: 'VENDEDOR',
   CATALOG_MANAGER: 'CATALOG_MANAGER',
   IFE: 'IFE',
+  ECOMMERCE_MANAGER: 'ECOMMERCE_MANAGER',
 } as const;
 
 export const ADMIN_GROUPS: readonly string[] = [GROUPS.COMPANY_ADMIN, GROUPS.ADMINS];
@@ -29,7 +30,7 @@ export const ALL_ACCESS_GROUPS: readonly string[] = [
   ...MANAGEMENT_GROUPS,
   GROUPS.VENDEDOR,
 ];
-
+export const ECOMMERCE_GROUPS: readonly string[] = [...ADMIN_GROUPS, GROUPS.ECOMMERCE_MANAGER];
 export const ACCESS = {
   dashboard: ALL_ACCESS_GROUPS,
   clients: ALL_ACCESS_GROUPS,
@@ -41,4 +42,5 @@ export const ACCESS = {
   signature: ADMIN_GROUPS,
   catalogs: CATALOG_GROUPS,
   paymentChecks: PAYMENT_CHECK_GROUPS,
+  shopify: ECOMMERCE_GROUPS,
 } as const;

@@ -105,7 +105,7 @@ export class MainLayout {
     {
       label: 'Shopify',
       icon: ICONS.shopify,
-      roles: (ACCESS as Record<string, readonly string[] | undefined>)['shopify'],
+      roles: ACCESS.shopify,
       children: [
         { label: 'Credenciales', path: '/shopify' },
         { label: 'Productos', path: '/shopify/productos' },
