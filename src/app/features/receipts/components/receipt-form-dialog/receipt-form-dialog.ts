@@ -19,7 +19,7 @@ import { AccessKeyDialog } from '../access-key-dialog/access-key-dialog';
 import { PRINTERS, PrinterType } from '../../../../shared/types/label.types';
 import { PrintJobsStore } from '../../../../shared/services/print-jobs.service';
 import { ShopifyProductsService } from '../../../shopify/services/shopify-products.service';
-import { ShopifyEnvironment, ShopifyProductStatus } from '../../../shopify/types/shopify.types';
+import { ShopifyProductStatus } from '../../../shopify/types/shopify.types';
 
 type UnitGroup = FormArray<FormControl<string>>; // un equipo = 1 a 4 seriales
 
@@ -99,8 +99,6 @@ export class ReceiptFormDialog {
   readonly printers = PRINTERS;
   readonly printer = signal<PrinterType>('ZEBRA');
 
-  // TODO: mismo ambiente que en la lista y el detalle
-  readonly shopifyEnv = signal<ShopifyEnvironment>('development');
   readonly shopifyStatuses = signal<Map<string, ShopifyProductStatus>>(new Map());
 
   private readonly statusRequested = new Set<string>();
@@ -167,7 +165,7 @@ export class ReceiptFormDialog {
   }
 
   private fetchStatuses(ids: string[]) {
-    this.shopify.statuses(this.shopifyEnv(), ids).subscribe({
+    this.shopify.statuses(ids).subscribe({
       next: list => {
         this.shopifyStatuses.update(m => {
           const next = new Map(m);

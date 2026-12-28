@@ -42,12 +42,11 @@ export class ShopifyPublishDialog {
   readonly maxImages = 10;
   readonly saving = signal(false);
   readonly error = signal<string | null>(null);
-  readonly envLabel = this.data.environment === 'production' ? 'Producción' : 'Desarrollo';
 
   // ===== Buscador (igual que antes) =====
   readonly canSearch = !this.data.product;
   readonly picked = signal<ProductSearchOption | null>(null);
-  readonly searchProducts = (term: string) => this.api.search(this.data.environment, term);
+  readonly searchProducts = (term: string) => this.api.search(term);
   readonly productLabel = (p: ProductSearchOption) => p.name;
   readonly productSub = (p: ProductSearchOption) =>
     [p.sku, p.productTypeName, p.colorName, p.qualityName].filter(Boolean).join(' · ');
@@ -125,7 +124,7 @@ export class ShopifyPublishDialog {
         switchMap(id => {
           if (!id) return EMPTY;
           this.loadingForm.set(true);
-          return this.api.publishForm(id, this.data.environment).pipe(
+          return this.api.publishForm(id).pipe(
             catchError(err => {
               this.loadingForm.set(false);
               this.error.set(this.message(err, 'No se pudo cargar el formulario de publicación.'));
@@ -248,7 +247,7 @@ export class ShopifyPublishDialog {
     if (!id || this.loadingForm()) return;
     this.loadingForm.set(true);
     this.error.set(null);
-    this.api.publishForm(id, this.data.environment).subscribe({
+    this.api.publishForm(id).subscribe({
       next: r => { this.applyPrefill(r); this.loadingForm.set(false); },
       error: e => { this.loadingForm.set(false); this.error.set(this.message(e, 'No se pudo recargar el formulario.')); },
     });
@@ -300,7 +299,6 @@ export class ShopifyPublishDialog {
     );
 
     const payload: PublishPayload = {
-      environment: this.data.environment,
       title: v.title.trim(),
       ...(desc ? { descriptionHtml: desc } : {}),
       ...(v.vendor.trim() ? { vendor: v.vendor.trim() } : {}),

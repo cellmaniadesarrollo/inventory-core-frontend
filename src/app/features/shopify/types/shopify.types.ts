@@ -1,4 +1,4 @@
-export type ShopifyEnvironment = 'development' | 'production';
+
 
 export type ShopifyPublishStatus =
     | 'PUBLISHED'
@@ -54,7 +54,7 @@ export type ProductSearchOption = ProductSearchItem & { id: string };
 export interface ShopifyCredentialsData {
     id: string;
     companyId: string;
-    environment: ShopifyEnvironment;
+
     shopDomain: string;
     apiVersion: string;
     hasAdminAccessToken: boolean;
@@ -75,7 +75,7 @@ export interface ShopifyCredentialsConfigured extends ShopifyCredentialsData {
 export interface ShopifyCredentialsEmpty {
     configured: false;
     companyId: string;
-    environment: ShopifyEnvironment;
+
     isActive: false;
     hasAdminAccessToken: false;
     hasWebhookSecret: false;
@@ -87,7 +87,7 @@ export type ShopifyCredentialsStatus = ShopifyCredentialsConfigured | ShopifyCre
 // PUT /shopify/credentials. Al crear, adminAccessToken y webhookSecret son obligatorios.
 // Al actualizar, los secretos son opcionales: si no se envían, se conservan.
 export interface UpsertShopifyCredentialsRequest {
-    environment: ShopifyEnvironment;
+
     shopDomain: string;
     apiVersion: string;
     adminAccessToken?: string;
@@ -98,7 +98,7 @@ export interface UpsertShopifyCredentialsRequest {
 }
 
 export interface ShopifyCredentialsDialogData {
-    environment: ShopifyEnvironment;
+
     /** null = aún no existen credenciales (el modal abre en modo alta) */
     credentials: ShopifyCredentialsData | null;
 }
@@ -148,7 +148,7 @@ export interface ShopifyProductsResponse {
 }
 
 export interface ListShopifyProductsQuery {
-    environment: ShopifyEnvironment;
+
     search: string;
     status?: ShopifyListStatus;
     productTypeId?: string;
@@ -158,7 +158,7 @@ export interface ListShopifyProductsQuery {
 
 // POST /shopify/products/status
 export interface ShopifyProductsStatusRequest {
-    environment: ShopifyEnvironment;
+
     productIds: string[]; // 1 a 200 UUID
 }
 
@@ -231,7 +231,7 @@ export interface PublishFormResponse {
 // payload del POST: el backend rechaza cualquier campo extra (sin sku)
 export interface PublishPayload
     extends Omit<PublishFormValues, 'handle' | 'descriptionHtml' | 'vendor' | 'productType' | 'images'> {
-    environment: ShopifyEnvironment;
+
     handle?: string;          // omitir si está vacío ('' falla la validación)
     descriptionHtml?: string; // omitir si está vacío (no borra la de Shopify)
     vendor?: string;
@@ -258,7 +258,7 @@ export interface ShopifyUnpublishResult {
 
 // Ahora el producto es opcional: sin producto, el diálogo muestra el buscador
 export interface ShopifyPublishDialogData {
-    environment: ShopifyEnvironment;
+
     product?: ShopifyProductItem;
 }
 
@@ -322,7 +322,7 @@ export interface ShopifyOrdersResponse {
 }
 
 export interface ListShopifyOrdersQuery {
-    environment: ShopifyEnvironment;
+
     filter?: OrderFilter;
     search: string;
     limit: number;
@@ -392,6 +392,6 @@ export interface FulfillBody {
 }
 
 export interface ShopifyOrderDialogData {
-    environment: ShopifyEnvironment;
+
     orderId: string; // id interno (uuid), no el shopifyOrderId
 }

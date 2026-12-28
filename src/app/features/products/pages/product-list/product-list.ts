@@ -24,7 +24,6 @@ import { StockVoucherFormDialog } from '../../../stock-vouchers/components/stock
 import { ShopifyProductsService } from '../../../shopify/services/shopify-products.service';
 import { ShopifyPublishDialog } from '../../../shopify/components/shopify-publish-dialog/shopify-publish-dialog';
 import {
-  ShopifyEnvironment,
   ShopifyProductItem,
   ShopifyProductStatus,
   ShopifyPublishDialogData,
@@ -148,8 +147,6 @@ export class ProductList {
   private readonly shopify = inject(ShopifyProductsService);
   private readonly destroyRef = inject(DestroyRef);
 
-  // TODO: conectar con el selector global de ambiente si existe.
-  readonly shopifyEnv = signal<ShopifyEnvironment>('development');
   readonly shopifyStatus = signal<Map<string, ShopifyProductStatus>>(new Map());
 
   private readonly statusTick = signal(0);
@@ -293,16 +290,13 @@ export class ProductList {
     toObservable(
       computed(() => ({
         ids: this.items().map(p => p.id),
-        env: this.shopifyEnv(),
         tick: this.statusTick(),
       })),
     )
       .pipe(
-        switchMap(({ ids, env }) =>
+        switchMap(({ ids }) =>
           ids.length
-            ? this.shopify.statuses(env, ids).pipe(
-              catchError(() => EMPTY),
-            )
+            ? this.shopify.statuses(ids).pipe(catchError(() => EMPTY))
             : EMPTY,
         ),
         takeUntilDestroyed(),
@@ -575,12 +569,11 @@ export class ProductList {
       ? min.toFixed(2)
       : `${min.toFixed(2)} – ${max.toFixed(2)}`;
   }
+
   // Muestra la clase solo si dice algo distinto al nombre del tipo
   showKind(p: { kind: string; type: { name: string } }): boolean {
     return normalizeKey(this.kindLabel(p.kind)) !== normalizeKey(p.type.name);
   }
-
-  // ===== Shopify =====
 
   // ===== Shopify =====
   shopifyInfo(id: string): { label: string; cls: string; failed: boolean; pending: boolean } | null {
@@ -654,10 +647,7 @@ export class ProductList {
           maxWidth: '95vw',
           autoFocus: 'first-tabbable',
           disableClose: true,
-          data: {
-            environment: this.shopifyEnv(),
-            product,
-          },
+          data: { product },
         },
       )
       .closed.subscribe(res => {
@@ -670,5 +660,4 @@ export class ProductList {
         this.statusTick.update(n => n + 1);
       });
   }
-
 }
