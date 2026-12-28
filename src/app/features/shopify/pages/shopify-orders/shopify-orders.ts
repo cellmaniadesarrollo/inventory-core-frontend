@@ -10,7 +10,6 @@ import {
   OrdersSyncResult,
   OrdersSyncStatus,
   PaymentState,
-  ShopifyEnvironment,
   ShopifyOrder,
   ShopifyOrderDialogData,
   ShopifyOrdersResponse,
@@ -43,10 +42,6 @@ export class ShopifyOrders {
   private readonly now = signal(Date.now()); // para refrescar el "hace X min"
 
   readonly limits = [20, 50, 100];
-  readonly environments: { value: ShopifyEnvironment; label: string }[] = [
-    { value: 'development', label: 'Desarrollo' },
-    { value: 'production', label: 'Producción' },
-  ];
 
   readonly tabs: { key: TabKey; label: string; count: (c: ShopifyOrdersResponse['counts']) => number }[] = [
     { key: 'ALL', label: 'Todas', count: c => c.all },
@@ -58,7 +53,7 @@ export class ShopifyOrders {
   ];
 
   readonly query = signal<ListShopifyOrdersQuery>({
-    environment: 'development', filter: 'AWAITING_PAYMENT', search: '', limit: 50, offset: 0,
+    filter: 'AWAITING_PAYMENT', search: '', limit: 50, offset: 0,
   });
   private readonly reloadTick = signal(0);
   readonly search = new FormControl('', { nonNullable: true });
@@ -104,12 +99,7 @@ export class ShopifyOrders {
         this.loading.set(false);
       });
 
-    toObservable(computed(() => this.query().environment))
-      .pipe(
-        switchMap(env => this.api.syncStatus(env).pipe(catchError(() => EMPTY))),
-        takeUntilDestroyed(),
-      )
-      .subscribe(s => this.syncStatus.set(s));
+    this.refreshSyncStatus();
 
     interval(30_000).pipe(takeUntilDestroyed()).subscribe(() => this.now.set(Date.now()));
 
@@ -131,7 +121,6 @@ export class ShopifyOrders {
   }
 
   reload() { this.reloadTick.update(n => n + 1); }
-  setEnvironment(v: string) { this.patch({ environment: v as ShopifyEnvironment, offset: 0 }); }
   setTab(k: TabKey) { this.patch({ filter: k === 'ALL' ? undefined : k, offset: 0 }); }
   setLimit(v: string) { this.patch({ limit: Number(v), offset: 0 }); }
   clearSearch() { this.search.setValue(''); }
@@ -146,7 +135,7 @@ export class ShopifyOrders {
     this.error.set(null);
     this.notice.set(null);
 
-    this.api.syncOrders(this.query().environment).subscribe({
+    this.api.syncOrders().subscribe({
       next: r => {
         this.syncing.set(false);
         this.notice.set(this.syncMessage(r));
@@ -163,7 +152,7 @@ export class ShopifyOrders {
   }
 
   private refreshSyncStatus() {
-    this.api.syncStatus(this.query().environment).subscribe({
+    this.api.syncStatus().subscribe({
       next: s => this.syncStatus.set(s),
       error: () => { },
     });
@@ -199,7 +188,7 @@ export class ShopifyOrders {
   }
   openDetail(o: ShopifyOrder) {
     const ref = this.dialog.open<boolean, ShopifyOrderDialogData>(ShopifyOrderDialog, {
-      data: { environment: this.query().environment, orderId: o.id },
+      data: { orderId: o.id },
       width: '48rem',
       maxWidth: '95vw',
       autoFocus: 'first-tabbable',

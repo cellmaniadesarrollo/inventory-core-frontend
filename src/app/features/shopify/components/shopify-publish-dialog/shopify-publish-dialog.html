@@ -5,9 +5,9 @@
         {{ isUpdate() ? 'Actualizar en Shopify' : 'Publicar en Shopify' }}
       </h3>
       @if (product(); as p) {
-      <p class="truncate text-xs text-text-subtle">{{ p.name }} · {{ p.sku }} · {{ envLabel }}</p>
+      <p class="truncate text-xs text-text-subtle">{{ p.name }} · {{ p.sku }}</p>
       } @else {
-      <p class="truncate text-xs text-text-subtle">Elige el producto a publicar · {{ envLabel }}</p>
+      <p class="truncate text-xs text-text-subtle">Elige el producto a publicar</p>
       }
     </div>
     <button type="button" (click)="close()" [disabled]="saving()" aria-label="Cerrar"

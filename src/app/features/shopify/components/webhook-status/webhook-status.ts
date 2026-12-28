@@ -1,6 +1,6 @@
-import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { ShopifyOrdersService } from '../../services/shopify-orders.service';
-import { ShopifyEnvironment, WebhookStatusResponse } from '../../types/shopify.types';
+import { WebhookStatusResponse } from '../../types/shopify.types';
 
 @Component({
   imports: [],
@@ -11,7 +11,6 @@ import { ShopifyEnvironment, WebhookStatusResponse } from '../../types/shopify.t
 export class WebhookStatus {
   private readonly api = inject(ShopifyOrdersService);
 
-  readonly environment = input.required<ShopifyEnvironment>();
   readonly status = signal<WebhookStatusResponse | null>(null);
   readonly loading = signal(false);
   readonly busy = signal(false);
@@ -28,14 +27,13 @@ export class WebhookStatus {
   });
 
   constructor() {
-    // Se consulta al abrir y cada vez que cambia el entorno
-    effect(() => { this.environment(); this.load(); });
+    this.load();
   }
 
   load() {
     this.loading.set(true);
     this.error.set(null);
-    this.api.webhookStatus(this.environment()).subscribe({
+    this.api.webhookStatus().subscribe({
       next: s => { this.status.set(s); this.loading.set(false); },
       error: e => { this.status.set(null); this.loading.set(false); this.error.set(this.message(e)); },
     });
@@ -45,7 +43,7 @@ export class WebhookStatus {
     if (this.busy()) return;
     this.busy.set(true);
     this.error.set(null);
-    this.api.registerWebhooks(this.environment()).subscribe({
+    this.api.registerWebhooks().subscribe({
       next: r => {
         this.busy.set(false);
         const n = r.results.filter(x => x.action !== 'UNCHANGED').length;
