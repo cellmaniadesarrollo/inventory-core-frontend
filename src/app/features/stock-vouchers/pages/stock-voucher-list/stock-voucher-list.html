@@ -49,7 +49,7 @@
           </svg>
         </span>
         <input type="text" [formControl]="search" autocomplete="off" maxlength="100"
-          placeholder="Código, nº de orden o empleado" aria-label="Buscar movimientos"
+          placeholder="Código, orden, empleado o SKU-lote" aria-label="Buscar movimientos"
           class="input-field pl-10 pr-10 text-xs py-2 shadow-none focus:ring-2 focus:ring-primary/20" />
         @if (searchText()) {
         <button type="button" (click)="clearSearch()"
@@ -60,6 +60,11 @@
         </button>
         }
       </div>
+
+      <button type="button" (click)="openScanner()"
+        class="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-xs font-semibold text-body shadow-sm hover:bg-surface-hover">
+        Escanear QR
+      </button>
 
       <div class="w-[calc(50%-0.3125rem)] sm:w-36 flex-shrink-0">
         <select class="input-field text-xs py-2" (change)="setDirection($any($event.target).value)" aria-label="Filtrar por tipo">
@@ -210,6 +215,8 @@
             <span>Sin orden</span>
             }
           </div>
+
+          <app-stock-voucher-lines [voucher]="v" (failed)="error.set($event)" />
 
           <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-subtle">
             <span class="rounded-lg border border-teal-500/20 bg-teal-500/10 px-2 py-0.5 font-medium text-teal-800 dark:text-teal-200">

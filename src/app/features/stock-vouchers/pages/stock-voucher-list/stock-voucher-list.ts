@@ -3,8 +3,10 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { catchError, debounceTime, distinctUntilChanged, EMPTY, switchMap, tap } from 'rxjs';
+import { catchError, debounceTime, EMPTY, switchMap, tap } from 'rxjs';
 import { DateRangePicker } from '../../../../shared/components/date-range-picker/date-range-picker';
+import { QrScannerDialog } from '../../../../shared/components/qr-scanner-dialog/qr-scanner-dialog';
+import { looksLikeLabel, parseLabelQr, ScannedLabel } from '../../../../shared/utils/qr-label';
 import { PaginationMeta } from '../../../suppliers/types/supplier.types';
 import { StockVoucherFormDialog } from '../../components/stock-voucher-form-dialog/stock-voucher-form-dialog';
 import { StockVoucherReturnDialog } from '../../components/stock-voucher-return-dialog/stock-voucher-return-dialog';
@@ -22,6 +24,7 @@ import {
   SpareCancellationItem,
   SpareCancellationRejectDialogData, SpareCancellationRejectResult,
 } from '../../types/spare-cancellation.types';
+import { StockVoucherLines } from '../../components/stock-voucher-lines/stock-voucher-lines';
 
 const DIRECTION_LABEL: Record<VoucherDirection, string> = { OUT: 'Salida', IN: 'Retorno' };
 const DIRECTION_CLASS: Record<VoucherDirection, string> = {
@@ -40,7 +43,7 @@ const RETURN_STATUS_CLASS: Record<string, string> = {
 };
 
 @Component({
-  imports: [ReactiveFormsModule, DatePipe, DateRangePicker],
+  imports: [ReactiveFormsModule, DatePipe, DateRangePicker, StockVoucherLines],
   selector: 'app-stock-voucher-list',
   styleUrl: './stock-voucher-list.css',
   templateUrl: './stock-voucher-list.html',
@@ -110,9 +113,12 @@ export class StockVoucherList {
     });
 
     this.search.valueChanges
-      .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed())
+      .pipe(debounceTime(300), takeUntilDestroyed())
       .subscribe(v => {
+        const label = parseLabelQr(v);
+        if (label) return this.applyLabel(label);
         this.searchText.set(v);
+        if (looksLikeLabel(v)) return; // etiqueta incompleta: esperar
         this.patch({ search: v.trim().replace(/^#/, ''), page: 1 });
       });
 
@@ -142,6 +148,20 @@ export class StockVoucherList {
       if (range?.dateFrom && range?.dateTo) this.patch({ from: range.dateFrom, to: range.dateTo, page: 1 });
       else this.patch({ from: '', to: '', page: 1 });
     });
+  }
+
+  openScanner() {
+    this.dialog
+      .open<ScannedLabel>(QrScannerDialog, { width: '28rem', maxWidth: '95vw' })
+      .closed.subscribe(label => { if (label) this.applyLabel(label); });
+  }
+
+  private applyLabel({ sku, batch }: ScannedLabel) {
+    const term = `${sku}-${batch}`;
+    this.search.setValue(term, { emitEvent: false });
+    this.searchText.set(term);
+    this.expandedId.set(null);
+    this.patch({ search: term, page: 1 });
   }
 
   private msg(err: any, fallback: string): string {

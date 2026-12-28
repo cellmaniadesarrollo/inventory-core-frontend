@@ -75,26 +75,30 @@
         <div>
           <label for="sp-title" class="mb-1 block text-xs font-medium text-heading">Título</label>
           <input id="sp-title" class="input-field text-sm" maxlength="255" formControlName="title" />
+          <p class="mt-1 text-[11px] text-text-subtle">Nombre del producto que verá el cliente en la tienda. Ejemplo: “Pantalla para Lenovo K13”.</p>
         </div>
 
-<div>
-  <span class="mb-1 block text-xs font-medium text-heading">Descripción</span>
-  <app-rich-text formControlName="descriptionHtml" />
-  <p class="mt-1 text-[11px] text-text-subtle">Si la dejas vacía, no se borra la descripción que ya tenga en Shopify.</p>
-</div>
+        <div>
+          <span class="mb-1 block text-xs font-medium text-heading">Descripción</span>
+          <app-rich-text formControlName="descriptionHtml" />
+          <p class="mt-1 text-[11px] text-text-subtle">Explica al cliente qué es, sus características y compatibilidad. Si la dejas vacía, no se borra la descripción que ya tenga en Shopify.</p>
+        </div>
 
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <label for="sp-vendor" class="mb-1 block text-xs font-medium text-heading">Proveedor / marca</label>
             <input id="sp-vendor" class="input-field text-sm" maxlength="255" formControlName="vendor" />
+            <p class="mt-1 text-[11px] text-text-subtle">Marca o fabricante. Sirve para filtrar y organizar productos.</p>
           </div>
           <div>
             <label for="sp-type" class="mb-1 block text-xs font-medium text-heading">Tipo de producto</label>
             <input id="sp-type" class="input-field text-sm" maxlength="255" formControlName="productType" />
+            <p class="mt-1 text-[11px] text-text-subtle">Categoría propia, como “Pantalla” o “Batería”. Ayuda a agrupar y buscar.</p>
           </div>
           <div>
             <label for="sp-handle" class="mb-1 block text-xs font-medium text-heading">Handle (URL)</label>
             <input id="sp-handle" class="input-field font-mono text-xs" formControlName="handle" placeholder="pantalla-lenovo-k13" />
+            <p class="mt-1 text-[11px] text-text-subtle">Final de la dirección web del producto. Usa minúsculas y guiones. Si cambias uno ya publicado, los enlaces anteriores pueden dejar de funcionar.</p>
           </div>
           <div>
             <label for="sp-status" class="mb-1 block text-xs font-medium text-heading">Estado</label>
@@ -103,6 +107,7 @@
               <option [value]="s">{{ s === 'ACTIVE' ? 'Activo' : s === 'DRAFT' ? 'Borrador' : 'Archivado' }}</option>
               }
             </select>
+            <p class="mt-1 text-[11px] text-text-subtle">Activo: listo para vender. Borrador: oculto mientras lo preparas. Archivado: retirado de la venta.</p>
           </div>
         </div>
 
@@ -118,6 +123,7 @@
           </div>
           <input #tagInput id="sp-tag" class="input-field text-sm" placeholder="Escribe y presiona Enter"
             (keydown.enter)="$event.preventDefault(); addTag(tagInput)" (keydown.,)="$event.preventDefault(); addTag(tagInput)" />
+          <p class="mt-1 text-[11px] text-text-subtle">Palabras clave para buscar, filtrar y crear colecciones. Presiona Enter o coma para agregar cada una.</p>
         </div>
       </section>
 
@@ -128,36 +134,46 @@
           <div>
             <label for="sp-price" class="mb-1 block text-xs font-medium text-heading">Precio de venta</label>
             <input id="sp-price" inputmode="decimal" class="input-field text-sm tabular-nums" formControlName="price" placeholder="25.00" />
+            <p class="mt-1 text-[11px] text-text-subtle">Lo que paga el cliente.</p>
           </div>
           <div>
             <label for="sp-compare" class="mb-1 block text-xs font-medium text-heading">Precio de comparación</label>
             <input id="sp-compare" inputmode="decimal" class="input-field text-sm tabular-nums" formControlName="compareAtPrice" placeholder="Opcional" />
+            <p class="mt-1 text-[11px] text-text-subtle">Precio anterior, que se muestra tachado para indicar oferta. Debe ser mayor que el de venta.</p>
           </div>
           <div>
             <label for="sp-cost" class="mb-1 block text-xs font-medium text-heading">Costo</label>
             <input id="sp-cost" inputmode="decimal" class="input-field text-sm tabular-nums" formControlName="cost" placeholder="Opcional" />
+            <p class="mt-1 text-[11px] text-text-subtle">Lo que te cuesta a ti. El cliente no lo ve; sirve para calcular la ganancia.</p>
           </div>
         </div>
-        <label class="flex cursor-pointer items-center gap-2 text-sm text-body">
-          <input type="checkbox" class="h-4 w-4 rounded border-border accent-primary" formControlName="taxable" />
-          Aplica impuesto
-        </label>
+        <div>
+          <label class="flex cursor-pointer items-center gap-2 text-sm text-body">
+            <input type="checkbox" class="h-4 w-4 rounded border-border accent-primary" formControlName="taxable" />
+            Aplica impuesto
+          </label>
+          <p class="mt-1 pl-6 text-[11px] text-text-subtle">Márcalo si se debe cobrar impuesto por este producto.</p>
+        </div>
       </section>
 
       <!-- Inventario -->
       <section class="space-y-3 rounded-xl border border-border/70 bg-surface/30 p-3.5">
         <h4 class="text-[11px] font-semibold uppercase tracking-wider text-text-subtle">Inventario</h4>
 
-        <label class="flex cursor-pointer items-center gap-2 text-sm text-body">
-          <input type="checkbox" class="h-4 w-4 rounded border-border accent-primary" formControlName="tracked" />
-          Controlar cantidad en Shopify
-        </label>
+        <div>
+          <label class="flex cursor-pointer items-center gap-2 text-sm text-body">
+            <input type="checkbox" class="h-4 w-4 rounded border-border accent-primary" formControlName="tracked" />
+            Controlar cantidad en Shopify
+          </label>
+          <p class="mt-1 pl-6 text-[11px] text-text-subtle">Shopify lleva la cuenta de existencias y la descuenta con cada venta.</p>
+        </div>
 
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <label for="sp-qty" class="mb-1 block text-xs font-medium text-heading">Cantidad a enviar (máx. {{ r.erp.stock }})</label>
             <input id="sp-qty" type="number" min="0" [max]="r.erp.stock" step="1" class="input-field text-sm tabular-nums"
               formControlName="quantity" [attr.disabled]="form.controls.tracked.value ? null : true" />
+            <p class="mt-1 text-[11px] text-text-subtle">Unidades disponibles para vender en Shopify. No puede superar el stock del sistema.</p>
           </div>
           <div>
             <label for="sp-policy" class="mb-1 block text-xs font-medium text-heading">Si se agota</label>
@@ -165,6 +181,7 @@
               <option value="DENY">No vender</option>
               <option value="CONTINUE">Seguir vendiendo</option>
             </select>
+            <p class="mt-1 text-[11px] text-text-subtle">Qué pasa al llegar a cero: bloquear la compra o aceptar pedidos sin existencias.</p>
           </div>
           <div>
             <label for="sp-loc" class="mb-1 block text-xs font-medium text-heading">Ubicación</label>
@@ -175,10 +192,12 @@
               <option [value]="l.id">{{ l.name }}</option>
               }
             </select>
+            <p class="mt-1 text-[11px] text-text-subtle">Tienda o bodega donde está el inventario. Es obligatoria.</p>
           </div>
           <div>
             <label for="sp-barcode" class="mb-1 block text-xs font-medium text-heading">Código de barras</label>
             <input id="sp-barcode" class="input-field text-sm" maxlength="100" formControlName="barcode" placeholder="Opcional" />
+            <p class="mt-1 text-[11px] text-text-subtle">Código impreso del producto (UPC, EAN o ISBN). Sirve para escanearlo.</p>
           </div>
         </div>
       </section>
@@ -186,23 +205,29 @@
       <!-- Envío -->
       <section class="space-y-3 rounded-xl border border-border/70 bg-surface/30 p-3.5">
         <h4 class="text-[11px] font-semibold uppercase tracking-wider text-text-subtle">Envío</h4>
-        <label class="flex cursor-pointer items-center gap-2 text-sm text-body">
-          <input type="checkbox" class="h-4 w-4 rounded border-border accent-primary" formControlName="requiresShipping" />
-          Requiere envío
-        </label>
-        <div class="flex gap-2 sm:w-1/2">
-          <div class="flex-1">
-            <label for="sp-weight" class="mb-1 block text-xs font-medium text-heading">Peso</label>
-            <input id="sp-weight" type="number" min="0" step="any" class="input-field text-sm tabular-nums" formControlName="weightValue" placeholder="Opcional" />
+        <div>
+          <label class="flex cursor-pointer items-center gap-2 text-sm text-body">
+            <input type="checkbox" class="h-4 w-4 rounded border-border accent-primary" formControlName="requiresShipping" />
+            Requiere envío
+          </label>
+          <p class="mt-1 pl-6 text-[11px] text-text-subtle">Márcalo para productos físicos. Desmárcalo para servicios o productos digitales.</p>
+        </div>
+        <div>
+          <div class="flex gap-2 sm:w-1/2">
+            <div class="flex-1">
+              <label for="sp-weight" class="mb-1 block text-xs font-medium text-heading">Peso</label>
+              <input id="sp-weight" type="number" min="0" step="any" class="input-field text-sm tabular-nums" formControlName="weightValue" placeholder="Opcional" />
+            </div>
+            <div class="w-28">
+              <label for="sp-unit" class="mb-1 block text-xs font-medium text-heading">Unidad</label>
+              <select id="sp-unit" class="input-field text-sm" formControlName="weightUnit">
+                @for (u of r.options.weightUnits; track u) {
+                <option [value]="u">{{ u === 'GRAMS' ? 'g' : 'kg' }}</option>
+                }
+              </select>
+            </div>
           </div>
-          <div class="w-28">
-            <label for="sp-unit" class="mb-1 block text-xs font-medium text-heading">Unidad</label>
-            <select id="sp-unit" class="input-field text-sm" formControlName="weightUnit">
-              @for (u of r.options.weightUnits; track u) {
-              <option [value]="u">{{ u === 'GRAMS' ? 'g' : 'kg' }}</option>
-              }
-            </select>
-          </div>
+          <p class="mt-1 text-[11px] text-text-subtle">Peso del producto y su unidad (g o kg). Se usa para calcular el costo de envío.</p>
         </div>
       </section>
     </form>
@@ -212,7 +237,8 @@
       <h4 class="text-[11px] font-semibold uppercase tracking-wider text-text-subtle">Canales y colecciones</h4>
 
       <div>
-        <span class="mb-1 block text-xs font-medium text-heading">Canales de venta</span>
+        <span class="mb-0.5 block text-xs font-medium text-heading">Canales de venta</span>
+        <p class="mb-1.5 text-[11px] text-text-subtle">Dónde se podrá ver y comprar: tienda online, punto de venta, etc.</p>
         @if (form.controls.status.value === 'ARCHIVED') {
         <p class="text-[11px] text-text-subtle">Archivado: se retira de todos los canales.</p>
         } @else {
@@ -231,7 +257,8 @@
       </div>
 
       <div>
-        <span class="mb-1 block text-xs font-medium text-heading">Colecciones</span>
+        <span class="mb-0.5 block text-xs font-medium text-heading">Colecciones</span>
+        <p class="mb-1.5 text-[11px] text-text-subtle">Grupos de la tienda donde aparecerá, como “Ofertas” o “Repuestos”.</p>
         <div class="flex max-h-28 flex-wrap gap-x-4 gap-y-1.5 overflow-y-auto text-sm text-body">
           @for (c of r.options.collections; track c.id) {
           <label class="flex cursor-pointer items-center gap-2">
@@ -248,9 +275,12 @@
 
     <!-- Imágenes -->
     <section class="space-y-3 rounded-xl border border-border/70 bg-surface/30 p-3.5">
-      <div class="flex items-center justify-between">
-        <h4 class="text-[11px] font-semibold uppercase tracking-wider text-text-subtle">Galería</h4>
-        <span class="text-[11px] text-text-subtle">{{ totalImages() }} / {{ maxImages }}</span>
+      <div>
+        <div class="flex items-center justify-between">
+          <h4 class="text-[11px] font-semibold uppercase tracking-wider text-text-subtle">Galería</h4>
+          <span class="text-[11px] text-text-subtle">{{ totalImages() }} / {{ maxImages }}</span>
+        </div>
+        <p class="mt-0.5 text-[11px] text-text-subtle">Fotos que verá el cliente. La primera es la principal; usa las flechas para cambiar el orden.</p>
       </div>
 
       @if (gallery().length) {
