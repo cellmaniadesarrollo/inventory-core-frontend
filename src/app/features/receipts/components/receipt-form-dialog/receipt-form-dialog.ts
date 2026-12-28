@@ -20,6 +20,7 @@ import { PRINTERS, PrinterType } from '../../../../shared/types/label.types';
 import { PrintJobsStore } from '../../../../shared/services/print-jobs.service';
 import { ShopifyProductsService } from '../../../shopify/services/shopify-products.service';
 import { ShopifyProductStatus } from '../../../shopify/types/shopify.types';
+import { ConfirmDialog, ConfirmDialogData } from '../confirm-dialog/confirm-dialog';
 
 type UnitGroup = FormArray<FormControl<string>>; // un equipo = 1 a 4 seriales
 
@@ -48,6 +49,7 @@ const newLine = () =>
     source: new FormControl<AccessKeyLine | null>(null),
     printLabels: new FormControl(false, { nonNullable: true }),
     printCant: new FormControl<number | null>(null),
+    isSplit: new FormControl(false, { nonNullable: true }), // lote adicional de una línea de factura
   });
 
 const newPayment = () =>
@@ -242,6 +244,45 @@ export class ReceiptFormDialog {
       });
   }
 
+  // ===== Confirmaciones =====
+  private askConfirm(data: ConfirmDialogData, accept: () => void) {
+    this.dialog
+      .open<boolean, ConfirmDialogData>(ConfirmDialog, {
+        data,
+        width: '28rem',
+        maxWidth: '95vw',
+        autoFocus: 'first-tabbable',
+      })
+      .closed.subscribe(ok => {
+        if (ok) accept();
+      });
+  }
+
+  /** Si el producto ya está en otra línea, avisa antes de continuar */
+  private confirmRepeated(p: ProductOption, accept: () => void, current?: LineGroup) {
+    const found = this.lines.controls.flatMap((l, i) =>
+      l !== current && l.controls.product.value?.id === p.id ? [i + 1] : []
+    );
+    if (!found.length) return accept();
+
+    this.askConfirm(
+      {
+        title: 'Producto repetido',
+        message: `"${p.name}" ya está en este ingreso (línea ${found.join(', ')}). Si continúas, se creará como un nuevo lote.`,
+        confirmText: 'Crear nuevo lote',
+      },
+      accept
+    );
+  }
+
+  private zeroCostLines(): string[] {
+    return this.lines.getRawValue().flatMap((l, i) =>
+      l.affectsInventory && l.product && l.unitCost === 0
+        ? [`Línea ${i + 1}: ${l.product.name}`]
+        : []
+    );
+  }
+
   // ===== Líneas =====
   removeLine(i: number) {
     this.lines.removeAt(i);
@@ -252,18 +293,14 @@ export class ReceiptFormDialog {
   }
 
   /** Se llama al elegir un producto en el buscador */
+  /** Cada selección crea una línea nueva = un lote nuevo */
   addProduct(p: ProductOption) {
-    const existing = this.lines.controls.find(l => l.controls.product.value?.id === p.id);
-    if (existing) {
-      if (this.isSerial(existing)) this.addUnit(existing);
-      else existing.controls.quantity.setValue((existing.controls.quantity.value ?? 0) + 1);
-      return;
-    }
-
-    const line = newLine();
-    this.applyProduct(line, p);
-    this.lines.push(line);
-    this.error.set(null);
+    this.confirmRepeated(p, () => {
+      const line = newLine();
+      this.applyProduct(line, p);
+      this.lines.push(line);
+      this.error.set(null);
+    });
   }
 
   private applyProduct(line: LineGroup, p: ProductOption) {
@@ -274,8 +311,14 @@ export class ReceiptFormDialog {
     c.product.setValue(p);
     c.salePrice.setValue(Number(last?.salePrice ?? d.salePrice));
     c.warrantyDays.setValue(last?.warrantyDays ?? d.warrantyDays);
-    // Valor actual del producto; si la opción no lo trae (producto recién creado), queda vacío
-    c.installationPrice.setValue(p.installationPrice != null ? Number(p.installationPrice) : null);
+
+    // Si el producto ya está en otra línea, hereda su precio de instalación
+    const sibling = this.lines.controls.find(l => l !== line && l.controls.product.value?.id === p.id);
+    c.installationPrice.setValue(
+      sibling ? sibling.controls.installationPrice.value
+        : p.installationPrice != null ? Number(p.installationPrice) : null
+    );
+
     c.publishToShopify.setValue(false);
     this.ensureShopifyStatus(p.id);
     c.hasTax.setValue(d.hasTax);
@@ -375,6 +418,22 @@ export class ReceiptFormDialog {
     this.error.set(err);
     if (err) return;
 
+    const zero = this.zeroCostLines();
+    if (!zero.length) return this.save();
+
+    this.askConfirm(
+      {
+        title: 'Productos con valor de compra en 0',
+        message: 'Revisa estas líneas y confirma que el costo 0 es correcto.',
+        items: zero,
+        confirmText: 'Registrar con costo 0',
+        cancelText: 'Revisar',
+      },
+      () => this.save()
+    );
+  }
+
+  private save() {
     this.saving.set(true);
 
     const proofFiles = this.payments.controls.map(p => p.controls.proof.value[0] ?? null);
@@ -383,11 +442,11 @@ export class ReceiptFormDialog {
       .create(this.buildRequest(), {
         documents: this.documentFiles(),
         lineImages: this.lines.controls.map(l => l.controls.images.value),
-        proofs: proofFiles, // el servicio debe mapear a proof_0, proof_1, ...
+        proofs: proofFiles,
       })
       .subscribe({
         next: r => {
-          if (this.labeledLines().length) this.printJobs.refresh(); // solo si se pidió imprimir
+          if (this.labeledLines().length) this.printJobs.refresh();
           this.dialogRef.close(r);
         },
         error: e => {
@@ -562,7 +621,7 @@ export class ReceiptFormDialog {
           ...(install !== original ? { installationPrice: install } : {}),
           ...(l.publishToShopify && this.canPublishShopify(l.product!.id) ? { publishToShopify: true } : {}),
           ...(serial ? { units: l.units.map(u => ({ serials: u.map(s => s.trim()) })) } : {}),
-          ...(src ? { supplierDescription: src.description, supplierQuantity: src.quantity } : {}),
+          ...(src ? { supplierDescription: src.description, ...(l.isSplit ? {} : { supplierQuantity: src.quantity }) } : {}),
           ...common,
         };
       }),
@@ -649,15 +708,23 @@ export class ReceiptFormDialog {
     if (type) f.documentTypeId.setValue(type.id);
     else notice = `No se encontró el tipo de documento "${p.key.documentType}" en el catálogo. Selecciónalo manualmente.`;
 
-    if (p.lines.length) {
-      if (this.lines.length && !confirm('Ya hay productos cargados. ¿Reemplazarlos por las líneas de la factura?')) {
-        this.error.set(notice);
-        return;
-      }
+    this.error.set(notice);
+    if (!p.lines.length) return;
+
+    const load = () => {
       this.lines.clear();
       for (const line of p.lines) this.lines.push(this.buildImportedLine(line));
-    }
-    this.error.set(notice);
+    };
+    if (!this.lines.length) return load();
+
+    this.askConfirm(
+      {
+        title: 'Reemplazar productos',
+        message: 'Ya hay productos cargados. ¿Reemplazarlos por las líneas de la factura?',
+        confirmText: 'Reemplazar',
+      },
+      load
+    );
   }
 
   private matchDocumentType(label: string) {
@@ -710,12 +777,14 @@ export class ReceiptFormDialog {
 
   /** Asigna producto a una línea UNMAPPED, conservando los valores de la factura */
   assignProduct(line: LineGroup, p: ProductOption) {
-    const src = line.controls.source.value;
-    line.controls.affectsInventory.setValue(true);
-    line.controls.units.clear();
-    this.applyProduct(line, p);
-    if (src) this.applyInvoiceValues(line, src, null);
-    this.error.set(null);
+    this.confirmRepeated(p, () => {
+      const src = line.controls.source.value;
+      line.controls.affectsInventory.setValue(true);
+      line.controls.units.clear();
+      this.applyProduct(line, p);
+      if (src) this.applyInvoiceValues(line, src, null);
+      this.error.set(null);
+    }, line);
   }
 
   /** Vuelve una línea (gasto o relacionada) al estado "por relacionar", conservando los valores de la factura */
@@ -736,11 +805,13 @@ export class ReceiptFormDialog {
 
   /** Cambia el producto relacionado por otro, conservando los valores de la factura */
   reassignProduct(line: LineGroup, p: ProductOption) {
-    const src = line.controls.source.value;
-    line.controls.units.clear();
-    this.applyProduct(line, p);
-    if (src) this.applyInvoiceValues(line, src, null);
-    this.error.set(null);
+    this.confirmRepeated(p, () => {
+      const src = line.controls.source.value;
+      line.controls.units.clear();
+      this.applyProduct(line, p);
+      if (src) this.applyInvoiceValues(line, src, null);
+      this.error.set(null);
+    }, line);
   }
 
   /** Marca como gasto una línea ya relacionada */
@@ -777,6 +848,56 @@ export class ReceiptFormDialog {
       this.syncQty(line);
     } else {
       c.quantity.setValue(qty);
+    }
+  }
+
+  duplicateLine(i: number) {
+    const original = this.lines.at(i);
+    const p = original.controls.product.value;
+    if (!p) return;
+
+    this.askConfirm(
+      {
+        title: 'Agregar otro lote',
+        message: `Vas a repetir "${p.name}" (línea ${i + 1}). Se creará como un nuevo lote.`,
+        confirmText: 'Crear nuevo lote',
+      },
+      () => this.copyLine(original)
+    );
+  }
+
+  private copyLine(original: LineGroup) {
+    const o = original.controls;
+    const copy = newLine();
+    const { units, images, printLabels, printCant, quantity, discount, ...same } = original.getRawValue();
+    copy.patchValue(same);
+    copy.controls.publishToShopify.setValue(false); // evita publicar dos veces
+    copy.controls.isSplit.setValue(!!o.source.value);
+    if (this.isSerial(original)) copy.controls.units.push(newUnit());
+
+    // Si viene de factura, se mueve 1 unidad para no inflar el total
+    if (o.source.value) {
+      if (this.isSerial(original)) {
+        const last = o.units.length - 1;
+        if (last > 0 && o.units.at(last).getRawValue().every(s => !s.trim())) {
+          this.removeUnit(original, last);
+        }
+      } else if ((o.quantity.value ?? 0) > 1) {
+        o.quantity.setValue(o.quantity.value! - 1);
+      }
+    }
+
+    this.lines.insert(this.lines.controls.indexOf(original) + 1, copy);
+  }
+
+  /** La instalación es del producto: se replica en todos sus lotes */
+  syncInstallation(line: LineGroup) {
+    const id = line.controls.product.value?.id;
+    if (!id) return;
+    for (const other of this.lines.controls) {
+      if (other !== line && other.controls.product.value?.id === id) {
+        other.controls.installationPrice.setValue(line.controls.installationPrice.value);
+      }
     }
   }
 }
