@@ -238,6 +238,7 @@ export interface ReceiptListProduct {
     name: string;            // nombre del producto o descripción de la línea
     quantity: number;
     models: ProductModelRef[];
+    lotCode?: number | null;
 }
 
 // Listado: ahora cada documento trae id y viene como arreglo
@@ -292,6 +293,7 @@ export interface ListReceiptsQuery {
     page: number;
     limit: number;
     search: string;
+    lotCode?: number;
     dateFrom: string;
     dateTo: string;
     status: '' | ReceiptStatus;
