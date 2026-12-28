@@ -2,7 +2,7 @@ import { Dialog } from '@angular/cdk/dialog';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormControl, ReactiveFormsModule } from '@angular/forms';
-import { EMPTY, catchError, debounceTime, distinctUntilChanged, switchMap, tap } from 'rxjs';
+import { EMPTY, catchError, debounceTime, switchMap, tap } from 'rxjs';
 import { ProductFormDialog } from '../../components/product-form-dialog/product-form-dialog';
 import { ProductsService } from '../../services/products.service';
 import {
@@ -29,7 +29,8 @@ import {
   ShopifyPublishDialogData,
   ShopifyPublishResult,
 } from '../../../shopify/types/shopify.types';
-import { parseLabelQr } from '../../../../shared/utils/qr-label';
+import { parseLabelQr, ScannedLabel } from '../../../../shared/utils/qr-label';
+import { QrScannerDialog } from '../../../../shared/components/qr-scanner-dialog/qr-scanner-dialog';
 
 const FILTER_KEYS = ['productTypeId', 'kind', 'usageId', 'qualityId', 'conditionId', 'trackingMode', 'stockStatus'] as const;
 type FilterKey = (typeof FILTER_KEYS)[number];
@@ -283,7 +284,7 @@ export class ProductList {
     // Los selects aplican al instante; la búsqueda con debounce de 300 ms
     this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.applyFilters());
     this.search.valueChanges
-      .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed())
+      .pipe(debounceTime(300), takeUntilDestroyed())
       .subscribe(() => this.applyFilters());
 
     // ===== Shopify: consulta y actualización de estados =====
@@ -372,6 +373,20 @@ export class ProductList {
 
   clearSearch() {
     this.search.setValue('');
+  }
+
+  openScanner() {
+    this.dialog
+      .open<ScannedLabel>(QrScannerDialog, {
+        width: '24rem',
+        maxWidth: '95vw',
+        autoFocus: 'dialog',
+      })
+      .closed.subscribe(label => {
+        if (!label) return;
+        this.search.setValue(label.sku); // muestra el SKU en el input
+        this.applyFilters();             // busca sin esperar el debounce
+      });
   }
 
   // ===== Orden y paginación =====

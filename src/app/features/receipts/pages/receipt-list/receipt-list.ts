@@ -23,7 +23,7 @@ import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Autocomplete } from '../../../../shared/components/autocomplete/autocomplete';
 import { ReceiptsService } from '../../services/receipts.service';
 import { PaginationMeta } from '../../../suppliers/types/supplier.types';
-import { catchError, debounceTime, distinctUntilChanged, EMPTY, switchMap, tap } from 'rxjs';
+import { catchError, debounceTime, EMPTY, switchMap, tap } from 'rxjs';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { PaymentDialogData, PaymentStatusDialog } from '../../components/payment-status-dialog/payment-status-dialog';
 import { ReceiptDetailDialog } from '../../components/receipt-detail-dialog/receipt-detail-dialog';
@@ -33,7 +33,8 @@ import { buildLabelItems } from '../../utils/label-items';
 import { LabelPrintDialog, LabelPrintDialogData } from '../../../../shared/components/label-print-dialog/label-print-dialog';
 import { PdfPreviewDialog, PreviewDialogData } from '../../../../shared/components/pdf-preview-dialog/pdf-preview-dialog';
 import { ImageLightboxDialog, LightboxData } from '../../../../shared/components/image-lightbox-dialog/image-lightbox-dialog';
-import { parseLabelQr } from '../../../../shared/utils/qr-label';
+import { parseLabelQr, ScannedLabel } from '../../../../shared/utils/qr-label';
+import { QrScannerDialog } from '../../../../shared/components/qr-scanner-dialog/qr-scanner-dialog';
 
 const STATUS_CLASS: Record<ReceiptStatus, string> = {
   REGISTERED: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
@@ -117,7 +118,7 @@ export class ReceiptList {
 
   readonly hasActive = computed(() => {
     const q = this.query();
-    return !!(q.search || q.dateFrom || q.dateTo || q.status || q.paymentStatus || q.documentTypeId);
+    return !!(q.search || q.lotCode || q.dateFrom || q.dateTo || q.status || q.paymentStatus || q.documentTypeId);
   });
   readonly from = computed(() => {
     const m = this.meta();
@@ -129,21 +130,14 @@ export class ReceiptList {
   });
 
   constructor() {
-  this.search.valueChanges
-    .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed())
-    .subscribe(v => {
-      const raw = v.trim();
-      const label = parseLabelQr(raw);
-      const search = label ? label.sku : raw;
-
-      // Si vino de un escáner, dejamos solo el SKU visible en el input
-      if (label && raw !== label.sku) {
-        this.search.setValue(label.sku, { emitEvent: false });
-      }
-
-      this.searchText.set(search);
-      this.patch({ search, page: 1 });
-    });
+    this.search.valueChanges
+      .pipe(debounceTime(300), takeUntilDestroyed())
+      .subscribe(v => {
+        const raw = v.trim();
+        const label = parseLabelQr(raw); // lector físico o texto pegado
+        if (label) this.applySearch(label.sku, Number(label.batch) || undefined);
+        else this.applySearch(raw, undefined, false);
+      });
 
     // Cada cambio de filtros (o recarga) cancela la petición anterior.
     // Los filtros del backend se piden solo hasta que llegan una vez.
@@ -185,6 +179,27 @@ export class ReceiptList {
     this.query.update(q => ({ ...q, ...changes }));
   }
 
+  private applySearch(search: string, lotCode?: number, updateInput = true) {
+    if (updateInput) this.search.setValue(search, { emitEvent: false });
+    this.searchText.set(search);
+    this.patch({ search, lotCode, page: 1 });
+  }
+
+  openScanner() {
+    this.dialog
+      .open<ScannedLabel>(QrScannerDialog, { width: '24rem', maxWidth: '95vw', autoFocus: 'dialog' })
+      .closed.subscribe(label => {
+        if (label) this.applySearch(label.sku, Number(label.batch) || undefined);
+      });
+  }
+
+  clearLot() { this.patch({ lotCode: undefined, page: 1 }); }
+
+  isLotMatch(p: ReceiptListProduct) {
+    const q = this.query();
+    return !!q.lotCode && p.lotCode === q.lotCode && p.sku?.toUpperCase() === q.search?.toUpperCase();
+  }
+
   reload() { this.reloadTick.update(n => n + 1); }
 
   // ---------- Expansión de productos y modelos ----------
@@ -199,7 +214,9 @@ export class ReceiptList {
   }
 
   visibleProducts(r: ReceiptListItem) {
-    return this.isExpanded(r.id) ? r.products : r.products.slice(0, this.previewLimit);
+    // El lote buscado va primero para que no quede oculto tras "Ver más"
+    const list = [...r.products].sort((a, b) => Number(this.isLotMatch(b)) - Number(this.isLotMatch(a)));
+    return this.isExpanded(r.id) ? list : list.slice(0, this.previewLimit);
   }
 
   /** "Samsung A54, Apple iPhone 12 +2" */
@@ -240,6 +257,7 @@ export class ReceiptList {
 
     this.patch({
       search: '',
+      lotCode: undefined,
       dateFrom: '',
       dateTo: '',
       status: '',
@@ -271,8 +289,6 @@ export class ReceiptList {
     return this.paymentOptions().find(o => o.value === s)?.label ?? FALLBACK_PAYMENT[s] ?? s;
   }
   paymentClass(s: PaymentStatus) { return PAYMENT_CLASS[s] ?? ''; }
-
-
 
   // ---------- Acciones ----------
   openDocument(doc: ReceiptListDocument) {
