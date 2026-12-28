@@ -8,7 +8,6 @@
   }
 
   @if (order(); as o) {
-    <!-- Resumen -->
     <div class="surface-card space-y-4 p-5">
       <div class="flex flex-wrap items-start justify-between gap-2">
         <div>
@@ -24,20 +23,8 @@
         <p class="text-sm text-body">Saldo pendiente</p>
         <p class="text-4xl font-bold text-heading">{{ o.balance | currency: 'USD' }}</p>
       </div>
-
-      <div>
-        <div class="h-2 overflow-hidden rounded-full bg-surface-hover" role="progressbar"
-          aria-label="Avance del pago" [attr.aria-valuenow]="percent()" aria-valuemin="0" aria-valuemax="100">
-          <div class="h-full rounded-full bg-primary transition-[width]" [style.width.%]="percent()"></div>
-        </div>
-        <div class="mt-2 flex justify-between text-sm text-body">
-          <span>Abonado {{ o.paidTotal | currency: 'USD' }}</span>
-          <span>Total {{ o.total | currency: 'USD' }}</span>
-        </div>
-      </div>
     </div>
 
-    <!-- Productos -->
     <div class="surface-card p-5">
       <h2 class="mb-2 font-semibold text-heading">Productos</h2>
       <ul class="divide-y divide-border">
@@ -45,6 +32,9 @@
           <li class="flex items-start justify-between gap-3 py-3 text-sm">
             <div>
               <p class="font-medium text-heading">{{ l.description }}</p>
+              <p class="text-xs text-primary">
+                @if (l.productId) { {{ l.productSku || 'Vinculado' }} {{ l.productName }} }
+              </p>
               <p class="text-xs text-body">Cantidad: {{ l.quantity }}</p>
             </div>
             <span class="font-semibold text-text">{{ l.finalTotal ?? l.unitPrice * l.quantity | currency: 'USD' }}</span>
@@ -56,7 +46,6 @@
       }
     </div>
 
-    <!-- Registrar abono -->
     @if (o.status === 'OPEN' && +o.balance > 0) {
       <form [formGroup]="form" (ngSubmit)="pay()" class="surface-card grid gap-3 p-5 sm:grid-cols-2">
         <div class="flex items-center justify-between sm:col-span-2">
@@ -66,7 +55,8 @@
           </button>
         </div>
         <label class="text-sm text-body">Monto
-          <input type="number" step="0.01" min="0.01" formControlName="amount" class="input-field w-full" />
+          <input type="number" step="0.01" min="0.01" formControlName="amount" class="input-field w-full"
+            (wheel)="$any($event.target).blur()" />
         </label>
         <label class="text-sm text-body">Forma de pago
           <select formControlName="method" class="input-field w-full">
@@ -75,9 +65,17 @@
             }
           </select>
         </label>
-        <label class="text-sm text-body sm:col-span-2">Referencia (opcional)
-          <input formControlName="reference" class="input-field w-full" />
-        </label>
+
+        @if (form.controls.method.value === '20') {
+          <label class="text-sm text-body sm:col-span-2">Número de transferencia o referencia *
+            <input formControlName="reference" class="input-field w-full" />
+          </label>
+          <div class="sm:col-span-2">
+            <app-image-upload [(files)]="voucher" [max]="1" label="Foto del comprobante"
+              accept="image/jpeg,image/png,image/webp,application/pdf" />
+          </div>
+        }
+
         <div class="flex justify-end sm:col-span-2">
           <button type="submit" class="btn-primary" [disabled]="saving()">
             {{ saving() ? 'Guardando...' : 'Registrar abono' }}
@@ -86,13 +84,22 @@
       </form>
     }
 
-    <!-- Historial -->
     <div class="surface-card p-5">
       <h2 class="mb-2 font-semibold text-heading">Historial de abonos</h2>
       <ul class="divide-y divide-border">
         @for (p of o.payments; track p.id) {
-          <li class="flex items-start justify-between gap-3 py-3 text-sm" [class.opacity-50]="p.voidedAt">
-            <div>
+          <li class="flex items-center gap-3 py-3 text-sm" [class.opacity-50]="p.voidedAt">
+            @if (p.proofUrl) {
+              <button type="button" (click)="openProof(p.proofUrl)" aria-label="Ver comprobante"
+                class="h-12 w-12 shrink-0 cursor-pointer overflow-hidden rounded-lg border border-border">
+                @if (isPdf(p.proofUrl)) {
+                  <span class="text-xs font-semibold text-body">PDF</span>
+                } @else {
+                  <img [src]="p.proofUrl" alt="" class="h-full w-full object-cover" />
+                }
+              </button>
+            }
+            <div class="min-w-0 flex-1">
               <p class="font-medium text-heading">{{ methodName(p.method) }} {{ p.voidedAt ? '(anulado)' : '' }}</p>
               <p class="text-xs text-body">{{ p.paidAt | date: 'dd/MM/yyyy HH:mm' }} {{ p.collectedByName }}</p>
               @if (p.reference) {
@@ -108,5 +115,22 @@
     </div>
   } @else if (!error()) {
     <p class="text-body">Cargando...</p>
+  }
+
+  @if (preview(); as v) {
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" (click)="preview.set(null)">
+      <div role="dialog" aria-modal="true" aria-label="Comprobante"
+        class="surface-card w-full max-w-lg space-y-3 p-3" (click)="$event.stopPropagation()">
+        <div class="flex items-center justify-between text-sm">
+          <a [href]="v.url" target="_blank" rel="noopener" class="text-primary">Abrir en otra pestaña</a>
+          <button type="button" (click)="preview.set(null)" class="font-semibold text-heading">Cerrar</button>
+        </div>
+        @if (v.pdf) {
+          <iframe [src]="v.pdf" title="Comprobante" class="h-[75dvh] w-full rounded-lg"></iframe>
+        } @else {
+          <img [src]="v.url" alt="Comprobante del abono" class="mx-auto max-h-[75dvh] rounded-lg object-contain" />
+        }
+      </div>
+    </div>
   }
 </section>

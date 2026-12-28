@@ -22,9 +22,7 @@
         <div class="min-w-0 flex-1">
           <p class="truncate text-sm font-semibold text-heading">{{ name(c) }}</p>
           <p class="text-xs text-body">{{ c.idType?.name || 'Identificación' }}: {{ c.idNumber }}</p>
-          @if (c.cellphone || c.mainEmail) {
-            <p class="truncate text-xs text-text-subtle">{{ c.cellphone }} {{ c.mainEmail }}</p>
-          }
+          <p class="truncate text-xs text-text-subtle">{{ c.cellphone }} {{ c.mainEmail }}</p>
         </div>
         @if (!orderId()) {
           <button type="button" (click)="client.set(null)" class="text-sm font-semibold text-primary hover:underline">
@@ -35,19 +33,13 @@
     } @else {
       <input #q type="search" class="input-field w-full" aria-label="Buscar cliente" autocomplete="off"
         placeholder="Buscar por cédula, RUC o nombre" (input)="search(q.value)" />
-
       @if (results().length) {
         <ul class="max-h-64 divide-y divide-border overflow-y-auto rounded-xl border border-border">
           @for (r of results(); track r.id) {
             <li>
-              <button type="button" (click)="pick(r)" class="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-surface-hover">
-                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border text-xs font-semibold text-body">
-                  {{ initials(r) }}
-                </span>
-                <span class="min-w-0">
-                  <span class="block truncate text-sm font-semibold text-heading">{{ name(r) }}</span>
-                  <span class="block text-xs text-body">{{ r.idNumber }}</span>
-                </span>
+              <button type="button" (click)="pick(r)" class="block w-full px-3 py-2 text-left hover:bg-surface-hover">
+                <span class="block truncate text-sm font-semibold text-heading">{{ name(r) }}</span>
+                <span class="block text-xs text-body">{{ r.idNumber }}</span>
               </button>
             </li>
           }
@@ -62,15 +54,14 @@
 
       @if (!orderId()) {
         <p class="text-xs text-text-subtle">La selección rápida llena el producto {{ activeLine() + 1 }}.</p>
+        <app-search-select [options]="types()" placeholder="Tipo..." [clearable]="true"
+          [formControl]="typeControl" />
         <div class="grid gap-2 sm:grid-cols-[12rem_1fr]">
-            <app-search-select [options]="types()" placeholder="Tipo..." [clearable]="true"
-                [formControl]="typeControl" />
-            <app-search-select [options]="brands()" placeholder="Marca..." [clearable]="true"
-                [formControl]="brandControl" />
-            <input class="input-field" [formControl]="modelSearch" placeholder="Buscar modelo..."
-                aria-label="Buscar modelo" autocomplete="off" (keydown.enter)="$event.preventDefault()" />
+          <app-search-select [options]="brands()" placeholder="Marca..." [clearable]="true"
+            [formControl]="brandControl" />
+          <input class="input-field" [formControl]="modelSearch" placeholder="Buscar modelo..."
+            aria-label="Buscar modelo" autocomplete="off" (keydown.enter)="$event.preventDefault()" />
         </div>
-
         @if (models().length) {
           <div class="max-h-48 overflow-y-auto rounded-xl border border-border">
             @for (m of models(); track m.id) {
@@ -92,10 +83,12 @@
               <input formControlName="description" class="input-field w-full" placeholder="Marca, modelo, color..." />
             </label>
             <label class="text-sm text-body">Cantidad
-              <input type="number" min="1" formControlName="quantity" class="input-field w-full" />
+              <input type="number" min="1" formControlName="quantity" class="input-field w-full"
+                (wheel)="$any($event.target).blur()" />
             </label>
-            <label class="text-sm text-body">Precio ESTIMADO
-              <input type="number" step="0.01" formControlName="unitPrice" class="input-field w-full" />
+            <label class="text-sm text-body">Precio con IVA
+              <input type="number" step="0.01" formControlName="unitPrice" class="input-field w-full"
+                (wheel)="$any($event.target).blur()" />
             </label>
             @if (lines.length > 1 && !orderId()) {
               <button type="button" (click)="removeLine(i)" class="justify-self-start text-sm font-semibold text-red-600">
@@ -117,18 +110,25 @@
 
     <div class="surface-card grid gap-3 p-4 sm:grid-cols-2">
       <label class="text-sm text-body">Abono inicial (0 si no abona)
-        <input type="number" step="0.01" min="0" formControlName="deposit" class="input-field w-full" />
+        <input type="number" step="0.01" min="0" formControlName="deposit" class="input-field w-full"
+          (wheel)="$any($event.target).blur()" />
       </label>
       <label class="text-sm text-body">Forma de pago
         <select formControlName="method" class="input-field w-full">
           @for (m of methods(); track m.code) {
-            <option [value]="m.code">{{ m.code }} - {{ m.name }}</option>
+            <option [value]="m.code">{{ m.name }}</option>
           }
         </select>
       </label>
-      <label class="text-sm text-body sm:col-span-2">Referencia del pago
-        <input formControlName="reference" class="input-field w-full" />
-      </label>
+      @if (form.controls.method.value === '20') {
+        <label class="text-sm text-body sm:col-span-2">Número de transferencia o referencia *
+          <input formControlName="reference" class="input-field w-full" />
+        </label>
+        <div class="sm:col-span-2">
+          <app-image-upload [(files)]="voucher" [max]="1" label="Foto del comprobante"
+            accept="image/jpeg,image/png,image/webp,application/pdf" />
+        </div>
+      }
       <p class="text-sm text-text">Total: <strong>${{ total().toFixed(2) }}</strong></p>
       <p class="text-sm text-text">Saldo: <strong>${{ balance().toFixed(2) }}</strong></p>
     </div>

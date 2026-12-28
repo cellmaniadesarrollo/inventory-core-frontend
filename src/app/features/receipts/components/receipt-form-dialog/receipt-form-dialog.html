@@ -386,6 +386,29 @@
       }
     </section>
 
+    @if (pendingOrders().length) {
+      <section class="space-y-2">
+        <h3 class="text-[11px] font-semibold uppercase tracking-wider text-text-subtle">Pedidos pendientes</h3>
+        @for (p of pendingOrders(); track p.lineId) {
+        <div class="grid items-center gap-2 rounded-xl border border-border/70 p-3 text-sm sm:grid-cols-2">
+          <div>
+            <p class="font-semibold text-heading">{{ p.quantity }} x {{ p.description }}</p>
+            <p class="text-xs text-body">Pedido {{ p.number }}, {{ p.customerName }}</p>
+          </div>
+          <select class="input-field text-sm" [attr.aria-label]="'Producto para el pedido ' + p.number"
+            (change)="setOrderLink(p.lineId, $any($event.target).value)">
+            <option value="" [selected]="!linkedLine(p.lineId)">No llega en este ingreso</option>
+            @for (line of productLines(); track line) {
+            <option [value]="lines.controls.indexOf(line)" [selected]="linkedLine(p.lineId) === line">
+              {{ line.controls.product.value!.name }} ({{ line.controls.product.value!.sku }})
+            </option>
+            }
+          </select>
+        </div>
+        }
+      </section>
+    }
+
     <!-- 3. Pagos iniciales (Ahora integrado de forma limpia dentro del scroll) -->
     <section class="space-y-3 pt-4 border-t border-border/60">
       <div class="flex items-center justify-between">

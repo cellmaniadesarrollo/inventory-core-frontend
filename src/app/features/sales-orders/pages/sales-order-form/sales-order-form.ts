@@ -13,12 +13,13 @@ import { PaymentMethodOption } from '../../../invoice/types/invoice.type';
 import { ProductsService } from '../../../products/services/products.service';
 import { Brand, NewDataResponse, ProductModel } from '../../../products/types/product.types';
 import { SalesOrdersService } from '../../services/sales-orders.service';
+import { ImageUpload } from '../../../../shared/components/image-upload/image-upload';
 
 const round2 = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
 
 @Component({
   selector: 'app-sales-order-form',
-  imports: [ReactiveFormsModule, RouterLink, SearchSelect],
+    imports: [ReactiveFormsModule, RouterLink, SearchSelect, ImageUpload],
   templateUrl: './sales-order-form.html',
   styleUrl: './sales-order-form.css',
 })
@@ -31,7 +32,6 @@ export class SalesOrderForm {
   private readonly router = inject(Router);
   private readonly dialog = inject(Dialog);
 
-  /** Se reutilizan en los reintentos para no duplicar. */
   private readonly orderRequestId = crypto.randomUUID();
   private readonly paymentRequestId = crypto.randomUUID();
   private readonly term$ = new Subject<string>();
@@ -41,17 +41,16 @@ export class SalesOrderForm {
   readonly methods = signal<PaymentMethodOption[]>([]);
   readonly saving = signal(false);
   readonly error = signal('');
-  /** Con valor: el pedido ya se creó y solo falta el abono. */
   readonly orderId = signal('');
 
-  // Selección rápida: escribe el texto en el producto activo
+  readonly types = signal<NewDataResponse['types']>([]);
   readonly brands = signal<Brand[]>([]);
   readonly models = signal<ProductModel[]>([]);
+  readonly typeControl = new FormControl<string | number | null>(null);
   readonly brandControl = new FormControl<string | number | null>(null);
   readonly modelSearch = new FormControl('', { nonNullable: true });
   readonly activeLine = signal(0);
-  readonly types = signal<NewDataResponse['types']>([]);
-  readonly typeControl = new FormControl<string | number | null>(null);
+  readonly voucher = signal<File[]>([]);
 
   readonly form = this.fb.group({
     lines: this.fb.array([this.newLine()]),
@@ -75,7 +74,6 @@ export class SalesOrderForm {
       error: () => this.error.set('No se cargaron tipos ni marcas. Puedes escribir el producto a mano.'),
     });
 
-    // Al elegir el tipo, se escribe si el producto activo está vacío
     this.typeControl.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
       const description = this.lines.at(this.activeLine()).controls.description;
       if (!description.value.trim()) description.setValue(this.typeName());
@@ -112,6 +110,10 @@ export class SalesOrderForm {
         takeUntilDestroyed(),
       )
       .subscribe((list) => this.models.set(list));
+
+    this.form.controls.method.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.voucher.set([]));
   }
 
   get lines() {
@@ -143,6 +145,16 @@ export class SalesOrderForm {
     this.brandControl.setValue(null);
   }
 
+  private typeName() {
+    return this.types().find((t) => t.id === this.typeControl.value)?.name ?? '';
+  }
+
+  useModel(m: ProductModel) {
+    const brand = this.brands().find((b) => b.id === Number(this.brandControl.value))?.name ?? '';
+    const text = [this.typeName(), brand, m.name].filter(Boolean).join(' ');
+    this.lines.at(this.activeLine()).controls.description.setValue(text);
+  }
+
   search(term: string) {
     this.term$.next(term);
   }
@@ -166,16 +178,6 @@ export class SalesOrderForm {
     return [c.firstName, c.lastName].map((p) => p?.trim().charAt(0) ?? '').join('').toUpperCase();
   }
 
-  private typeName() {
-    return this.types().find((t) => t.id === this.typeControl.value)?.name ?? '';
-  }
-
-  useModel(m: ProductModel) {
-    const brand = this.brands().find((b) => b.id === Number(this.brandControl.value))?.name ?? '';
-    const text = [this.typeName(), brand, m.name].filter(Boolean).join(' ');
-    this.lines.at(this.activeLine()).controls.description.setValue(text);
-  }
-
   total() {
     return round2(
       this.lines
@@ -196,6 +198,9 @@ export class SalesOrderForm {
     if (!c) return this.error.set('Elige un cliente.');
     if (this.form.invalid) return this.error.set('Revisa los productos, las cantidades y los precios.');
     if (this.balance() < 0) return this.error.set('El abono no puede superar el total.');
+    if (Number(v.deposit) > 0 && v.method === '20' && !v.reference.trim()) {
+      return this.error.set('Ingresa el número de transferencia o referencia.');
+    }
 
     this.error.set('');
     this.saving.set(true);
@@ -236,8 +241,8 @@ export class SalesOrderForm {
         clientRequestId: this.paymentRequestId,
         amount: round2(Number(v.deposit)),
         method: v.method as any,
-        reference: v.reference.trim() || undefined,
-      })
+        reference: v.method === '20' ? v.reference.trim() : undefined,
+      }, v.method === '20' ? this.voucher()[0] : undefined)
       .subscribe({
         next: () => this.done(),
         error: (e) =>

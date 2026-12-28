@@ -2,7 +2,7 @@ import { Dialog, DialogRef } from '@angular/cdk/dialog';
 import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { Observable, map } from 'rxjs';
+import { Observable, catchError, concatMap, from, map, of, toArray } from 'rxjs';
 import { Autocomplete } from '../../../../shared/components/autocomplete/autocomplete';
 import { ImageUpload } from '../../../../shared/components/image-upload/image-upload';
 import { SupplierFormDialog } from '../../../suppliers/components/supplier-form-dialog/supplier-form-dialog';
@@ -21,6 +21,7 @@ import { PrintJobsStore } from '../../../../shared/services/print-jobs.service';
 import { ShopifyProductsService } from '../../../shopify/services/shopify-products.service';
 import { ShopifyProductStatus } from '../../../shopify/types/shopify.types';
 import { ConfirmDialog, ConfirmDialogData } from '../confirm-dialog/confirm-dialog';
+import { SalesOrdersService } from '../../../sales-orders/services/sales-orders.service';
 
 type UnitGroup = FormArray<FormControl<string>>; // un equipo = 1 a 4 seriales
 
@@ -137,6 +138,13 @@ export class ReceiptFormDialog {
       .filter(Boolean)
       .join(' · ');
 
+  private readonly salesOrders = inject(SalesOrdersService);
+  readonly pendingOrders = signal<
+    { orderId: string; lineId: string; number: number; customerName: string; description: string; quantity: number }[]
+  >([]);
+  readonly orderLinks = signal<Record<string, LineGroup>>({});
+  readonly createdReceipt = signal<Receipt | null>(null);
+
   constructor() {
     this.api.getNewData().subscribe({
       next: d => {
@@ -147,6 +155,18 @@ export class ReceiptFormDialog {
         }
       },
       error: err => this.error.set(this.message(err, 'No se pudieron cargar los datos iniciales')),
+    });
+
+    this.salesOrders.list().subscribe({
+      next: (r) =>
+        this.pendingOrders.set(
+          r.items.flatMap((o) =>
+            (o.pendingLines ?? []).map((l: any) => ({
+              ...l, orderId: o.id, number: o.number, customerName: o.customerName,
+            })),
+          ),
+        ),
+      error: () => this.error.set('No se pudieron cargar los pedidos pendientes'),
     });
   }
 
@@ -414,7 +434,7 @@ export class ReceiptFormDialog {
   submit() {
     if (this.saving()) return;
     this.submitted.set(true);
-    const err = this.validate();
+    const err = this.validate() ?? this.validateOrderLinks();
     this.error.set(err);
     if (err) return;
 
@@ -447,7 +467,13 @@ export class ReceiptFormDialog {
       .subscribe({
         next: r => {
           if (this.labeledLines().length) this.printJobs.refresh();
-          this.dialogRef.close(r);
+          this.createdReceipt.set(r);
+          this.dialogRef.disableClose = true;
+
+          const chosen = this.pendingOrders().some(p => this.linkedLine(p.lineId));
+          if (chosen || !this.pendingOrders().length || !this.productLines().length) return this.finish();
+
+          this.saving.set(false); // muestra el paso para vincular
         },
         error: e => {
           this.saving.set(false);
@@ -456,7 +482,33 @@ export class ReceiptFormDialog {
       });
   }
 
-  cancel() { this.dialogRef.close(); }
+  /** Vincula los pedidos elegidos y cierra */
+  finish() {
+    const err = this.validateOrderLinks();
+    this.error.set(err);
+    if (err) return this.saving.set(false);
+
+    this.saving.set(true);
+    this.linkOrders().subscribe(failed => {
+      const close = () => this.dialogRef.close(this.createdReceipt()!);
+      if (!failed.length) return close();
+
+      this.dialog
+        .open<boolean, ConfirmDialogData>(ConfirmDialog, {
+          data: {
+            title: 'Ingreso guardado',
+            message: 'Estos pedidos no se vincularon. Hazlo desde el detalle del pedido.',
+            items: failed,
+            confirmText: 'Entendido',
+          },
+          width: '28rem',
+          maxWidth: '95vw',
+        })
+        .closed.subscribe(close);
+    });
+  }
+
+  cancel() { this.dialogRef.close(this.createdReceipt() ?? undefined); }
 
   private validate(): string | null {
     const v = this.form.getRawValue();
@@ -899,5 +951,63 @@ export class ReceiptFormDialog {
         other.controls.installationPrice.setValue(line.controls.installationPrice.value);
       }
     }
+  }
+
+    // ===== Pedidos pendientes =====
+  productLines(): LineGroup[] {
+    return this.lines.controls.filter(
+      (l) => l.controls.affectsInventory.value && !!l.controls.product.value,
+    );
+  }
+
+  linkedLine(orderLineId: string): LineGroup | null {
+    const line = this.orderLinks()[orderLineId];
+    return line && this.productLines().includes(line) ? line : null;
+  }
+
+  setOrderLink(orderLineId: string, index: string) {
+    this.orderLinks.update((links) => {
+      const next = { ...links };
+      if (index === '') delete next[orderLineId];
+      else next[orderLineId] = this.lines.at(Number(index));
+      return next;
+    });
+  }
+
+  private validateOrderLinks(): string | null {
+    const qty = (l: LineGroup) => (this.isSerial(l) ? l.controls.units.length : l.controls.quantity.value ?? 0);
+    const requested = new Map<string, number>();
+
+    for (const p of this.pendingOrders()) {
+      const product = this.linkedLine(p.lineId)?.controls.product.value;
+      if (!product) continue;
+      const total = (requested.get(product.id) ?? 0) + p.quantity;
+      requested.set(product.id, total);
+
+      const received = this.productLines()
+        .filter((l) => l.controls.product.value!.id === product.id)
+        .reduce((s, l) => s + qty(l), 0);
+      if (total > received) return `Los pedidos elegidos necesitan ${total} de "${product.name}" y solo ingresan ${received}`;
+    }
+    return null;
+  }
+
+  /** Vincula uno por uno y devuelve los que fallaron */
+  private linkOrders(): Observable<string[]> {
+    const selected = this.pendingOrders().flatMap((p) => {
+      const product = this.linkedLine(p.lineId)?.controls.product.value;
+      return product ? [{ ...p, product }] : [];
+    });
+
+    return from(selected).pipe(
+      concatMap((p) =>
+        this.salesOrders.linkProduct(p.orderId, p.lineId, p.product).pipe(
+          map(() => ''),
+          catchError((e) => of(`Pedido ${p.number}: ${this.message(e, 'no se pudo vincular')}`)),
+        ),
+      ),
+      toArray(),
+      map((results) => results.filter(Boolean)),
+    );
   }
 }
