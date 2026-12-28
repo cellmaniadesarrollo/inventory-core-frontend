@@ -66,7 +66,7 @@ export class ShopifyOrderDialog {
 
   private load() {
     this.loading.set(true);
-    this.api.orderDetail(this.data.orderId, this.data.environment).subscribe({
+    this.api.orderDetail(this.data.orderId).subscribe({
       next: o => { this.order.set(o); this.loading.set(false); },
       error: e => { this.loading.set(false); this.error.set(this.message(e, 'No se pudo cargar el pedido.')); },
     });
@@ -78,7 +78,7 @@ export class ShopifyOrderDialog {
     if (!o || this.busy()) return;
     this.busy.set('pay');
     this.error.set(null);
-    this.api.confirmPayment(o.id, this.data.environment).subscribe({
+    this.api.confirmPayment(o.id).subscribe({
       next: updated => this.done(updated, 'Pago confirmado.'),
       error: e => this.fail(e, 'No se pudo confirmar el pago.'),
     });
@@ -112,7 +112,7 @@ export class ShopifyOrderDialog {
     };
 
     this.busy.set('fulfill');
-    this.api.fulfill(o.id, this.data.environment, body).subscribe({
+    this.api.fulfill(o.id, body).subscribe({
       next: updated => this.done(updated, 'Pedido despachado.'),
       error: e => this.fail(e, 'No se pudo despachar el pedido.'),
     });

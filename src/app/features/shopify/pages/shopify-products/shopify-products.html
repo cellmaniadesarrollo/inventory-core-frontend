@@ -5,7 +5,7 @@
     <p class="text-xs sm:text-sm text-text-subtle mt-0.5">
       @if (!loading() || total() > 0) {
       <span class="font-semibold text-heading">{{ total() }}</span>
-      {{ total() === 1 ? 'producto' : 'productos' }} en este entorno.
+      {{ total() === 1 ? 'producto' : 'productos' }}.
       } @else {
       Publica y sincroniza productos con la tienda.
       }
@@ -45,19 +45,9 @@
   </div>
   }
 
-  <!-- Entorno, búsqueda y filtros -->
+  <!-- Búsqueda y filtros -->
   <div class="rounded-2xl border border-border/70 bg-surface/60 backdrop-blur-md p-3.5 sm:p-4 shadow-sm">
     <div class="flex flex-wrap items-end gap-3">
-      <div class="w-full sm:w-44">
-        <label for="env"
-          class="mb-1 block text-[11px] font-medium text-text-subtle uppercase tracking-wider">Entorno</label>
-        <select id="env" class="input-field text-xs py-2" (change)="setEnvironment($any($event.target).value)">
-          @for (e of environments; track e.value) {
-          <option [value]="e.value" [selected]="e.value === query().environment">{{ e.label }}</option>
-          }
-        </select>
-      </div>
-
       <div class="relative w-full sm:w-auto sm:flex-1">
         <span class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-text-subtle">
           <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -120,8 +110,7 @@
   <div class="rounded-2xl border border-border/70 bg-surface/30 px-6 py-14 text-center">
     <p class="font-semibold text-heading">{{ hasFilters() ? 'Sin resultados' : 'No hay productos' }}</p>
     <p class="mt-1 text-xs text-text-subtle">
-      {{ hasFilters() ? 'No encontramos coincidencias con los filtros aplicados.' : 'Aún no hay productos para mostrar
-      en este entorno.' }}
+      {{ hasFilters() ? 'No encontramos coincidencias con los filtros aplicados.' : 'Aún no hay productos para mostrar.' }}
     </p>
   </div>
   } @else {

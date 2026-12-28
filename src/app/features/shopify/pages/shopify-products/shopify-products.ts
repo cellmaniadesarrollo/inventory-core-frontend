@@ -4,7 +4,6 @@ import { ShopifyProductsService } from '../../services/shopify-products.service'
 import {
   ListShopifyProductsQuery,
   publishSummary,
-  ShopifyEnvironment,
   ShopifyListedProduct,
   ShopifyListStatus,
   ShopifyProductItem,
@@ -46,13 +45,8 @@ export class ShopifyProducts {
   readonly busyId = signal<string | null>(null);
 
   readonly limits = [10, 20, 50, 100];
-  readonly environments: { value: ShopifyEnvironment; label: string }[] = [
-    { value: 'development', label: 'Desarrollo' },
-    { value: 'production', label: 'Producción' },
-  ];
 
   readonly query = signal<ListShopifyProductsQuery>({
-    environment: 'development',
     search: '',
     limit: 20,
     offset: 0,
@@ -124,7 +118,6 @@ export class ShopifyProducts {
 
   reload() { this.reloadTick.update(n => n + 1); }
 
-  setEnvironment(v: string) { this.patch({ environment: v as ShopifyEnvironment, offset: 0 }); }
   setStatus(v: string) { this.patch({ status: (v || undefined) as ShopifyListStatus | undefined, offset: 0 }); }
   setProductType(v: string) { this.patch({ productTypeId: v || undefined, offset: 0 }); }
   setLimit(v: string) { this.patch({ limit: Number(v), offset: 0 }); }
@@ -176,7 +169,7 @@ export class ShopifyProducts {
     };
 
     const ref = this.dialog.open<ShopifyPublishResult | undefined, ShopifyPublishDialogData>(ShopifyPublishDialog, {
-      data: { environment: this.query().environment, product } satisfies ShopifyPublishDialogData,
+      data: { product } satisfies ShopifyPublishDialogData,
       width: '36rem',
       maxWidth: '95vw',
       autoFocus: 'first-tabbable',
@@ -185,11 +178,7 @@ export class ShopifyProducts {
 
     ref.closed.subscribe(res => {
       if (!res) return;
-      ref.closed.subscribe(res => {
-        if (!res) return;
-        this.flash(`${p.name}: ${publishSummary(res)}`);
-        this.reload();
-      });
+      this.flash(`${p.name}: ${publishSummary(res)}`);
       this.reload();
     });
   }
@@ -204,7 +193,7 @@ export class ShopifyProducts {
   confirmUnpublish(p: ShopifyListedProduct) {
     if (this.busyId()) return;
     this.busyId.set(p.productId);
-    this.api.unpublish(p.productId, this.query().environment).subscribe({
+    this.api.unpublish(p.productId).subscribe({
       next: () => {
         this.busyId.set(null);
         this.confirmId.set(null);
@@ -228,6 +217,7 @@ export class ShopifyProducts {
     const msg = err?.error?.message;
     return Array.isArray(msg) ? msg.join(', ') : (msg ?? fallback);
   }
+
   openImage(url: string, fileName = 'imagen') {
     if (!url) return;
 
@@ -241,9 +231,10 @@ export class ShopifyProducts {
       autoFocus: false,
     });
   }
+
   openNew() {
     const ref = this.dialog.open<ShopifyPublishResult | undefined, ShopifyPublishDialogData>(ShopifyPublishDialog, {
-      data: { environment: this.query().environment } satisfies ShopifyPublishDialogData,
+      data: {} satisfies ShopifyPublishDialogData,
       width: '36rem',
       maxWidth: '95vw',
       autoFocus: 'first-tabbable',
@@ -252,11 +243,7 @@ export class ShopifyProducts {
 
     ref.closed.subscribe(res => {
       if (!res) return;
-      ref.closed.subscribe(res => {
-        if (!res) return;
-        this.flash(`Publicado: ${publishSummary(res)}`);
-        this.reload();
-      });
+      this.flash(`Publicado: ${publishSummary(res)}`);
       this.reload();
     });
   }
