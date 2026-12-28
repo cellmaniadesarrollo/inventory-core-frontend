@@ -55,26 +55,37 @@
 
   <!-- Panel de Búsqueda, Filtros y Ordenamiento -->
   <div class="rounded-2xl border border-border/70 bg-surface/60 backdrop-blur-md p-3.5 sm:p-4 shadow-sm space-y-3.5">
-    <div class="flex flex-wrap items-center gap-3">
-      <div class="relative w-full sm:w-auto sm:flex-1">
-        <span class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-text-subtle">
-          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+<div class="flex flex-wrap items-center gap-3">
+      <div class="flex w-full items-center gap-2 sm:w-auto sm:flex-1">
+        <div class="relative min-w-0 flex-1">
+          <span class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-text-subtle">
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round"
+                d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+            </svg>
+          </span>
+          <input type="text" [formControl]="search" autocomplete="off" placeholder="Buscar por nombre, SKU, código..."
+            aria-label="Buscar productos"
+            class="input-field pl-10 pr-10 text-sm shadow-none focus:ring-2 focus:ring-primary/20" />
+          @if (searchText()) {
+          <button type="button" (click)="clearSearch()"
+            class="absolute inset-y-0 right-3 flex cursor-pointer items-center text-text-subtle transition hover:text-heading"
+            aria-label="Borrar búsqueda">
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+          }
+        </div>
+
+        <button type="button" (click)="openScanner()"
+          class="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-heading shadow-sm transition-colors hover:border-primary hover:text-primary"
+          aria-label="Escanear QR" title="Escanear QR">
+          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round"
-              d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
-          </svg>
-        </span>
-        <input type="text" [formControl]="search" autocomplete="off" placeholder="Buscar por nombre, SKU, código..."
-          aria-label="Buscar productos"
-          class="input-field pl-10 pr-10 text-sm shadow-none focus:ring-2 focus:ring-primary/20" />
-        @if (searchText()) {
-        <button type="button" (click)="clearSearch()"
-          class="absolute inset-y-0 right-3 flex cursor-pointer items-center text-text-subtle transition hover:text-heading"
-          aria-label="Borrar búsqueda">
-          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              d="M4 4h6v6H4V4zm10 0h6v6h-6V4zM4 14h6v6H4v-6zm10 0h2v2h-2v-2zm4 0h2m-2 4h2v2h-2v-2zm-4 2v-2" />
           </svg>
         </button>
-        }
       </div>
 
       @if (hasActive()) {
