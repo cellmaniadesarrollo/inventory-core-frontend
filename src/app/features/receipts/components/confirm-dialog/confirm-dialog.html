@@ -1,0 +1,25 @@
+<div class="surface-card flex max-h-[80dvh] flex-col gap-4 overflow-hidden rounded-3xl p-6 shadow-2xl ring-1 ring-border/50">
+  <div class="space-y-1">
+    <h2 class="text-lg font-bold tracking-tight text-heading">{{ data.title }}</h2>
+    <p class="text-sm text-body">{{ data.message }}</p>
+  </div>
+
+  @if (data.items?.length) {
+  <ul class="space-y-1 overflow-y-auto rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-heading">
+    @for (item of data.items; track $index) {
+    <li>{{ item }}</li>
+    }
+  </ul>
+  }
+
+  <div class="flex shrink-0 justify-end gap-2">
+    <button type="button" (click)="dialogRef.close(false)"
+      class="cursor-pointer rounded-xl border border-border px-5 py-2 text-sm font-semibold text-body transition-colors hover:bg-surface-hover hover:text-heading">
+      {{ data.cancelText ?? 'Cancelar' }}
+    </button>
+    <button type="button" (click)="dialogRef.close(true)"
+      class="btn-primary cursor-pointer rounded-xl px-5 py-2 text-sm font-semibold">
+      {{ data.confirmText }}
+    </button>
+  </div>
+</div>
