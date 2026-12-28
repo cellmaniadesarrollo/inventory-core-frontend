@@ -149,7 +149,20 @@ export interface VoucherDetailTransfer {
     toOrderNumber: number | null;
     quantity: number;
 }
-
+export interface VoucherListLine {
+    id: string;
+    lineNo: number;
+    productId: string;
+    sku: string;
+    name: string | null;
+    color: string | null;
+    quality: string | null;
+    models: { id: number; name: string | null; brand: string | null }[];
+    lotId: string;
+    lotCode: number;
+    quantity: number;
+    salePrice: number;
+}
 export interface VoucherListItem {
     id: string;
     code: number;
@@ -176,6 +189,8 @@ export interface VoucherListItem {
     pendingCancellations: number;
     createdAt: string;                               // ISO UTC
     review: VoucherReview | null;
+    lines: VoucherListLine[];
+    coverPhotoUrl: string | null;
 }
 
 export interface VoucherListFilters {

@@ -141,8 +141,12 @@
             } @else {
             <p class="text-[11px] text-text-subtle">Sin ingresos previos: se cargaron los valores del producto.</p>
             }
+            <button type="button" (click)="duplicateLine(i)"
+              class="cursor-pointer text-[11px] font-semibold text-primary hover:underline">
+              + Agregar como otro lote
+            </button>
 
-            @if (c.source.value; as s) {
+            @if (!c.isSplit.value && c.source.value; as s) {
             <p class="text-[11px] text-text-subtle">Factura: {{ s.description }}</p>
             <details class="text-[11px]">
               <summary class="cursor-pointer select-none font-semibold text-primary hover:underline">Cambiar relación</summary>
@@ -214,43 +218,43 @@
         </div>
 
         <!-- Cantidades y precios -->
-<!-- Cantidades y precios -->
-<div class="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-  <div>
-    <label class="mb-1 block truncate text-[10px] font-medium uppercase tracking-wider text-text-subtle">Cantidad</label>
-    <input type="number" min="1" step="1" class="input-field px-2 py-1 text-sm tabular-nums"
-      [formControl]="c.quantity" [readOnly]="isSerial(line)"
-      [attr.title]="isSerial(line) ? 'Se calcula según los equipos' : null" />
-  </div>
-  <div>
-    <label class="mb-1 block truncate text-[10px] font-medium uppercase tracking-wider text-text-subtle" title="Costo unit. (sin imp.)">Costo unit.</label>
-    <input type="number" min="0" step="0.0001" class="input-field px-2 py-1 text-sm tabular-nums" [formControl]="c.unitCost" />
-  </div>
-  <div>
-    <label class="mb-1 block truncate text-[10px] font-medium uppercase tracking-wider text-text-subtle">Descuento</label>
-    <input type="number" min="0" step="0.01" class="input-field px-2 py-1 text-sm tabular-nums" [formControl]="c.discount" />
-  </div>
-  <div>
-    <label class="mb-1 block truncate text-[10px] font-medium uppercase tracking-wider text-text-subtle">IVA %</label>
-    <input type="number" min="0" max="100" step="0.01" class="input-field px-2 py-1 text-sm tabular-nums" [formControl]="c.purchaseTaxRate" />
-  </div>
-  @if (c.affectsInventory.value) {
-    <div>
-      <label class="mb-1 block truncate text-[10px] font-medium uppercase tracking-wider text-text-subtle">P. venta</label>
-      <input type="number" min="0" step="0.01" class="input-field px-2 py-1 text-sm tabular-nums" [formControl]="c.salePrice" />
-    </div>
-    <div>
-      <label class="mb-1 block truncate text-[10px] font-medium uppercase tracking-wider text-text-subtle">Garantía (d)</label>
-      <input type="number" min="0" step="1" class="input-field px-2 py-1 text-sm tabular-nums" [formControl]="c.warrantyDays" />
-    </div>
-    <div>
-      <label class="mb-1 block truncate text-[10px] font-medium uppercase tracking-wider text-text-subtle" title="Precio de instalación">P. instalación</label>
-      <input type="number" min="0" step="0.01" placeholder="Sin precio"
-        class="input-field px-2 py-1 text-sm tabular-nums" [formControl]="c.installationPrice"
-        title="Se guarda en el producto, no en el lote" />
-    </div>
-  }
-</div>
+        <div class="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+          <div>
+            <label class="mb-1 block truncate text-[10px] font-medium uppercase tracking-wider text-text-subtle">Cantidad</label>
+            <input type="number" min="1" step="1" class="input-field px-2 py-1 text-sm tabular-nums"
+              [formControl]="c.quantity" [readOnly]="isSerial(line)"
+              [attr.title]="isSerial(line) ? 'Se calcula según los equipos' : null" />
+          </div>
+          <div>
+            <label class="mb-1 block truncate text-[10px] font-medium uppercase tracking-wider text-text-subtle" title="Costo unit. (sin imp.)">Costo unit.</label>
+            <input type="number" min="0" step="0.0001" class="input-field px-2 py-1 text-sm tabular-nums" [formControl]="c.unitCost" />
+          </div>
+          <div>
+            <label class="mb-1 block truncate text-[10px] font-medium uppercase tracking-wider text-text-subtle">Descuento</label>
+            <input type="number" min="0" step="0.01" class="input-field px-2 py-1 text-sm tabular-nums" [formControl]="c.discount" />
+          </div>
+          <div>
+            <label class="mb-1 block truncate text-[10px] font-medium uppercase tracking-wider text-text-subtle">IVA %</label>
+            <input type="number" min="0" max="100" step="0.01" class="input-field px-2 py-1 text-sm tabular-nums" [formControl]="c.purchaseTaxRate" />
+          </div>
+          @if (c.affectsInventory.value) {
+            <div>
+              <label class="mb-1 block truncate text-[10px] font-medium uppercase tracking-wider text-text-subtle">P. venta</label>
+              <input type="number" min="0" step="0.01" class="input-field px-2 py-1 text-sm tabular-nums" [formControl]="c.salePrice" />
+            </div>
+            <div>
+              <label class="mb-1 block truncate text-[10px] font-medium uppercase tracking-wider text-text-subtle">Garantía (d)</label>
+              <input type="number" min="0" step="1" class="input-field px-2 py-1 text-sm tabular-nums" [formControl]="c.warrantyDays" />
+            </div>
+            <div>
+              <label class="mb-1 block truncate text-[10px] font-medium uppercase tracking-wider text-text-subtle" title="Precio de instalación">P. instalación</label>
+              <input type="number" min="0" step="0.01" placeholder="Sin precio"
+                class="input-field px-2 py-1 text-sm tabular-nums" [formControl]="c.installationPrice"
+                (input)="syncInstallation(line)"
+                title="Se guarda en el producto, no en el lote" />
+            </div>
+          }
+        </div>
 
         @if (c.affectsInventory.value) {
         <p class="text-[11px] text-text-subtle">

@@ -28,7 +28,6 @@ export class ShopifyCredentialsDialog {
   readonly flash = signal<string | null>(null);
   private changed = false;
 
-  readonly envLabel = this.data.environment === 'production' ? 'Producción' : 'Desarrollo';
   readonly isCreate = computed(() => this.current() === null);
 
   readonly form = new FormGroup({
@@ -105,7 +104,6 @@ export class ShopifyCredentialsDialog {
 
     const v = this.form.getRawValue();
     const body: UpsertShopifyCredentialsRequest = {
-      environment: this.data.environment,
       shopDomain: v.shopDomain.trim(),
       apiVersion: v.apiVersion.trim(),
       manualGatewayNames: this.parseGatewayNames(v.manualGatewayNames),
@@ -141,7 +139,7 @@ export class ShopifyCredentialsDialog {
     if (!c || this.saving()) return;
     this.saving.set(true);
     this.error.set(null);
-    this.api.setActive(this.data.environment, !c.isActive).subscribe({
+    this.api.setActive(!c.isActive).subscribe({
       next: res => {
         this.current.set(res);
         this.changed = true;

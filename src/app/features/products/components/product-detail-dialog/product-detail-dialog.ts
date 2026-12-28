@@ -16,7 +16,6 @@ import { CatalogKey } from '../../types/catalog.types';
 import { ShopifyProductsService } from '../../../shopify/services/shopify-products.service';
 import { ShopifyPublishDialog } from '../../../shopify/components/shopify-publish-dialog/shopify-publish-dialog';
 import {
-  ShopifyEnvironment,
   ShopifyProductItem,
   ShopifyProductStatus,
   ShopifyPublishDialogData,
@@ -175,8 +174,6 @@ export class ProductDetailDialog {
   readonly tab = signal<TabId>('data');
 
   // Shopify
-  // TODO: usa el mismo ambiente que en la lista (selector global, si lo tienes)
-  readonly shopifyEnv = signal<ShopifyEnvironment>('development');
   readonly shopifyStatus = signal<ShopifyProductStatus | null>(null);
   private readonly statusTick = signal(0);
   private pollTimer: ReturnType<typeof setTimeout> | null = null;
@@ -264,10 +261,10 @@ export class ProductDetailDialog {
       .subscribe(v => this.setDraft(v ?? ''));
 
     // Consulta el estado de Shopify al abrir, y si está en PENDING repite cada 4 s hasta que cambie
-    toObservable(computed(() => ({ env: this.shopifyEnv(), tick: this.statusTick() })))
+    toObservable(this.statusTick)
       .pipe(
-        switchMap(({ env }) =>
-          this.shopify.statuses(env, [this.input.id]).pipe(
+        switchMap(() =>
+          this.shopify.statuses([this.input.id]).pipe(
             catchError(err => {
               console.error('[shopify status]', err);
               return EMPTY;
@@ -309,7 +306,7 @@ export class ProductDetailDialog {
         maxWidth: '95vw',
         autoFocus: 'first-tabbable',
         disableClose: true,
-        data: { environment: this.shopifyEnv(), product },
+        data: { product },
       })
       .closed.subscribe(res => {
         if (!res) return;

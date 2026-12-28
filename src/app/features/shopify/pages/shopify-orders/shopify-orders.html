@@ -51,17 +51,10 @@
     }
   </div>
 
-  <!-- Entorno y búsqueda -->
-  <div class="flex flex-wrap items-end gap-3 rounded-2xl border border-border/70 bg-surface/60 p-3.5 shadow-sm">
-    <div class="w-full sm:w-44">
-      <label for="o-env" class="mb-1 block text-[11px] font-medium uppercase tracking-wider text-text-subtle">Entorno</label>
-      <select id="o-env" class="input-field py-2 text-xs" (change)="setEnvironment($any($event.target).value)">
-        @for (e of environments; track e.value) {
-        <option [value]="e.value" [selected]="e.value === query().environment">{{ e.label }}</option>
-        }
-      </select>
-    </div>
-    <div class="relative w-full sm:w-auto sm:flex-1">
+ 
+  <!-- Búsqueda -->
+  <div class="rounded-2xl border border-border/70 bg-surface/60 p-3.5 shadow-sm">
+    <div class="relative">
       <input type="text" [formControl]="search" maxlength="100" autocomplete="off" aria-label="Buscar pedidos"
         placeholder="Buscar por número, correo o cliente..." class="input-field pr-10 text-sm" />
       @if (query().search) {
