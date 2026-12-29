@@ -400,7 +400,7 @@
             <option value="" [selected]="!linkedLine(p.lineId)">No llega en este ingreso</option>
             @for (line of productLines(); track line) {
             <option [value]="lines.controls.indexOf(line)" [selected]="linkedLine(p.lineId) === line">
-              {{ line.controls.product.value!.name }} ({{ line.controls.product.value!.sku }})
+              {{ line.controls.product.value!.name }} ({{ line.controls.product.value!.sku }}) · línea {{ lines.controls.indexOf(line) + 1 }}
             </option>
             }
           </select>

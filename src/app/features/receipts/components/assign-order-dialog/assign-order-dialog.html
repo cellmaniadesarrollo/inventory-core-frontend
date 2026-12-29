@@ -13,8 +13,8 @@
         <span class="text-body">(pedido {{ p.number }}, {{ p.customerName }})</span>
         <select class="input-field mt-1 text-sm" (change)="choose(p.lineId, $any($event.target).value)">
           <option value="">No asignar</option>
-          @for (x of products(); track x.id) {
-            <option [value]="x.id">{{ x.name }} ({{ x.sku }})</option>
+          @for (x of lots(); track x.lotId) {
+            <option [value]="x.lotId">{{ x.name }} ({{ x.sku }}) · Lote {{ x.lotCode }} · {{ x.available }} disp.</option>
           }
         </select>
       </label>

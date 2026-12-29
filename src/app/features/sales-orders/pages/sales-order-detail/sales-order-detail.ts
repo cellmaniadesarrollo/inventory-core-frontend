@@ -4,10 +4,36 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { Dialog } from '@angular/cdk/dialog';
+import { Subject, catchError, debounceTime, distinctUntilChanged, map, of, switchMap } from 'rxjs';
+import { AuthService } from '../../../../core/services/auth.service';
+import { ClientBillingDialog } from '../../../clients/components/client-billing-dialog/client-billing-dialog';
+import { ClientsService } from '../../../clients/services/clients.service';
+import { BillingClient, BillingDialogResult } from '../../../clients/types/clients.types';
+import { EmissionPointService } from '../../../signature/services/emission-point.service';
+import { EmissionPoint } from '../../../signature/types/emission-point.type';
 import { ImageUpload } from '../../../../shared/components/image-upload/image-upload';
 import { InvoicesService } from '../../../invoice/services/invoice.service';
 import { PaymentMethodOption } from '../../../invoice/types/invoice.type';
 import { SalesOrdersService } from '../../services/sales-orders.service';
+
+interface Buyer {
+  idTypeCode: string;
+  idNumber: string;
+  name: string;
+  address: string;
+  email: string;
+}
+
+function toBuyer(c: BillingClient): Buyer {
+  return {
+    idTypeCode: c.idType?.code ?? '05',
+    idNumber: c.idNumber ?? '',
+    name: [c.firstName, c.lastName].filter(Boolean).join(' ').trim(),
+    address: c.address ?? '',
+    email: c.mainEmail ?? '',
+  };
+}
 
 @Component({
   selector: 'app-sales-order-detail',
@@ -32,6 +58,20 @@ export class SalesOrderDetail {
   readonly voucher = signal<File[]>([]);
   readonly preview = signal<{ url: string; pdf: SafeResourceUrl | null } | null>(null);
 
+  // ---------- Facturación ----------
+  private readonly clients = inject(ClientsService);
+  private readonly dialog = inject(Dialog);
+  private readonly emissionApi = inject(EmissionPointService);
+  private readonly branchId = (inject(AuthService).user() as any)?.branchId as string | undefined;
+  private readonly buyerTerm$ = new Subject<string>();
+
+  readonly buyer = signal<Buyer | null>(null);
+  readonly buyerResults = signal<Buyer[]>([]);
+  readonly emissionPoints = signal<EmissionPoint[]>([]);
+  readonly emissionPointId = signal('');
+  readonly confirming = signal(false);
+  readonly invoicing = signal(false);
+
   readonly form = this.fb.group({
     amount: [0, [Validators.required, Validators.min(0.01)]],
     method: ['01'],
@@ -51,6 +91,30 @@ export class SalesOrderDetail {
       this.voucher.set([]);
       this.form.controls.reference.setValue('');
     });
+
+    this.buyerTerm$
+      .pipe(
+        map((t) => t.trim()),
+        debounceTime(300),
+        distinctUntilChanged(),
+        switchMap((t) =>
+          t.length < 2 ? of(null) : this.clients.searchByText(t).pipe(catchError(() => of(null))),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe((res) =>
+        this.buyerResults.set((res?.items ?? []).map(toBuyer).filter((b) => b.idNumber || b.name)),
+      );
+
+    if (this.branchId) {
+      this.emissionApi.listMine(this.branchId).subscribe({
+        next: (r) => {
+          this.emissionPoints.set(r.items);
+          this.emissionPointId.set((r.items.find((p) => p.isDefault) ?? r.items[0])?.id ?? '');
+        },
+        error: () => this.emissionPoints.set([]),
+      });
+    }
   }
 
   methodName(code: string) {
@@ -90,6 +154,73 @@ export class SalesOrderDetail {
       url,
       pdf: this.isPdf(url) ? this.sanitizer.bypassSecurityTrustResourceUrl(url) : null,
     });
+  }
+
+  searchBuyer(term: string) {
+    this.buyerTerm$.next(term);
+  }
+
+  selectBuyer(b: Buyer) {
+    this.buyer.set(b);
+    this.buyerResults.set([]);
+    this.confirming.set(false);
+  }
+
+  clearBuyer() {
+    this.buyer.set(null);
+    this.confirming.set(false);
+  }
+
+  useFinalConsumer() {
+    this.selectBuyer({
+      idTypeCode: '07', idNumber: '9999999999999', name: 'CONSUMIDOR FINAL', address: '', email: '',
+    });
+  }
+
+  newBuyer() {
+    this.dialog.open<BillingDialogResult>(ClientBillingDialog, {}).closed.subscribe((res) => {
+      if (res?.client) this.selectBuyer(toBuyer(res.client));
+    });
+  }
+
+  /** Consumidor final: máximo $50 (el servidor también lo valida). */
+  finalConsumerExceeded() {
+    return this.buyer()?.idTypeCode === '07' && Number(this.order()?.total) > 50;
+  }
+
+  invoice() {
+    const b = this.buyer();
+    if (this.invoicing() || !b || this.finalConsumerExceeded()) return;
+    if (!this.branchId) return this.error.set('Tu sesión no tiene sucursal asignada.');
+    if (!b.idNumber.trim() || !b.name.trim()) {
+      return this.error.set('El cliente necesita identificación y nombre.');
+    }
+
+    this.error.set('');
+    this.invoicing.set(true);
+    this.service
+      .invoice(this.id, {
+        branchId: this.branchId,
+        emissionPointId: this.emissionPointId() || undefined,
+        buyerIdTypeCode: b.idTypeCode,
+        buyerIdNumber: b.idNumber.trim(),
+        buyerName: b.name.trim(),
+        buyerAddress: b.address.trim() || undefined,
+        buyerEmail: b.email.trim() || undefined,
+      })
+      .subscribe({
+        next: (o) => {
+          this.order.set(o);
+          this.invoicing.set(false);
+          this.confirming.set(false);
+        },
+        error: (e) => {
+          const msg = e.error?.message;
+          this.error.set((Array.isArray(msg) ? msg.join(', ') : msg) ?? 'No se pudo facturar');
+          this.invoicing.set(false);
+          this.confirming.set(false);
+        },
+      });
   }
 
   pay() {

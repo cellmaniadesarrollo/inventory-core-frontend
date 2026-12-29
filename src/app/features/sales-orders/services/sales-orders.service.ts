@@ -27,9 +27,17 @@ export class SalesOrdersService {
     return this.http.get<any>(`${this.url}/${id}`);
   }
 
-  linkProduct(id: string, lineId: string, p: { id: string; sku: string; name: string }) {
+  linkProduct(id: string, lineId: string, p: { id: string; sku: string; name: string }, lotId?: string) {
     return this.http.post<any>(`${this.url}/${id}/lines/${lineId}/link-product`, {
-      productId: p.id, productSku: p.sku, productName: p.name,
+      productId: p.id, productSku: p.sku, productName: p.name, lotId,
     });
+  }
+  
+  invoice(id: string, dto: {
+    branchId: string; emissionPointId?: string;
+    buyerIdTypeCode: string; buyerIdNumber: string; buyerName: string;
+    buyerAddress?: string; buyerEmail?: string;
+  }) {
+    return this.http.post<any>(`${this.url}/${id}/invoice`, dto);
   }
 }

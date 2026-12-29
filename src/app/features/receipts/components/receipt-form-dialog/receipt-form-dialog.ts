@@ -2,7 +2,7 @@ import { Dialog, DialogRef } from '@angular/cdk/dialog';
 import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { Observable, catchError, concatMap, from, map, of, toArray } from 'rxjs';
+import { Observable, catchError, concatMap, from, map, of, switchMap, toArray } from 'rxjs';
 import { Autocomplete } from '../../../../shared/components/autocomplete/autocomplete';
 import { ImageUpload } from '../../../../shared/components/image-upload/image-upload';
 import { SupplierFormDialog } from '../../../suppliers/components/supplier-form-dialog/supplier-form-dialog';
@@ -992,22 +992,32 @@ export class ReceiptFormDialog {
     return null;
   }
 
-  /** Vincula uno por uno y devuelve los que fallaron */
+  /** Vincula uno por uno, con el lote de la línea elegida, y devuelve los que fallaron */
   private linkOrders(): Observable<string[]> {
     const selected = this.pendingOrders().flatMap((p) => {
-      const product = this.linkedLine(p.lineId)?.controls.product.value;
-      return product ? [{ ...p, product }] : [];
+      const line = this.linkedLine(p.lineId);
+      const product = line?.controls.product.value;
+      return line && product ? [{ ...p, product, lineNo: this.lines.controls.indexOf(line) + 1 }] : [];
     });
+    if (!selected.length) return of([]);
 
-    return from(selected).pipe(
-      concatMap((p) =>
-        this.salesOrders.linkProduct(p.orderId, p.lineId, p.product).pipe(
-          map(() => ''),
-          catchError((e) => of(`Pedido ${p.number}: ${this.message(e, 'no se pudo vincular')}`)),
+    // El lote se crea al guardar: se lee del ingreso recién registrado
+    return this.api.getOne(this.createdReceipt()!.id).pipe(
+      switchMap((receipt) =>
+        from(selected).pipe(
+          concatMap((p) => {
+            const lotId = receipt.lines.find((l) => l.lineNo === p.lineNo && l.product?.id === p.product.id)?.lot?.id;
+            if (!lotId) return of(`Pedido ${p.number}: no se encontró el lote`);
+            return this.salesOrders.linkProduct(p.orderId, p.lineId, p.product, lotId).pipe(
+              map(() => ''),
+              catchError((e) => of(`Pedido ${p.number}: ${this.message(e, 'no se pudo vincular')}`)),
+            );
+          }),
+          toArray(),
         ),
       ),
-      toArray(),
       map((results) => results.filter(Boolean)),
+      catchError((e) => of([this.message(e, 'No se pudieron vincular los pedidos')])),
     );
   }
 }

@@ -4,7 +4,7 @@ import { concatMap, forkJoin, from } from 'rxjs';
 import { SalesOrdersService } from '../../../sales-orders/services/sales-orders.service';
 import { ReceiptsService } from '../../services/receipts.service';
 
-interface Product { id: string; sku: string; name: string; quantity: number }
+interface LotOption { lotId: string; lotCode: number; id: string; sku: string; name: string; available: number }
 
 @Component({
   selector: 'app-assign-order-dialog',
@@ -17,9 +17,9 @@ export class AssignOrderDialog {
   private readonly orders = inject(SalesOrdersService);
 
   readonly code = this.data.code;
-  readonly products = signal<Product[]>([]);
+  readonly lots = signal<LotOption[]>([]);
   readonly pending = signal<any[]>([]);
-  readonly choices = signal<Record<string, string>>({}); // lineId -> productId
+  readonly choices = signal<Record<string, string>>({}); // lineId -> lotId
   readonly loading = signal(true);
   readonly saving = signal(false);
   readonly error = signal('');
@@ -28,15 +28,16 @@ export class AssignOrderDialog {
   constructor() {
     forkJoin([this.receipts.getOne(this.data.id), this.orders.list()]).subscribe({
       next: ([receipt, list]) => {
-        const map = new Map<string, Product>();
-        for (const l of receipt.lines) {
-          if (!l.product) continue;
-          const p = map.get(l.product.id) ??
-            { id: l.product.id, sku: l.product.sku, name: l.product.name, quantity: 0 };
-          p.quantity += l.quantity;
-          map.set(p.id, p);
-        }
-        this.products.set([...map.values()]);
+        this.lots.set(
+          receipt.lines.flatMap((l) =>
+            l.product && l.lot
+              ? [{
+                  lotId: l.lot.id, lotCode: l.lot.code, available: l.lot.available,
+                  id: l.product.id, sku: l.product.sku, name: l.product.name,
+                }]
+              : [],
+          ),
+        );
         this.pending.set(
           list.items.flatMap((o) =>
             (o.pendingLines ?? []).map((l: any) => ({
@@ -53,8 +54,8 @@ export class AssignOrderDialog {
     });
   }
 
-  choose(lineId: string, productId: string) {
-    this.choices.update((c) => ({ ...c, [lineId]: productId }));
+  choose(lineId: string, lotId: string) {
+    this.choices.update((c) => ({ ...c, [lineId]: lotId }));
   }
 
   save() {
@@ -62,12 +63,12 @@ export class AssignOrderDialog {
     const selected = this.pending().filter((p) => this.choices()[p.lineId]);
     if (!selected.length) return this.error.set('Elige al menos un pedido');
 
-    for (const product of this.products()) {
+    for (const lot of this.lots()) {
       const needed = selected
-        .filter((p) => this.choices()[p.lineId] === product.id)
+        .filter((p) => this.choices()[p.lineId] === lot.lotId)
         .reduce((s, p) => s + p.quantity, 0);
-      if (needed > product.quantity) {
-        return this.error.set(`De "${product.name}" ingresaron ${product.quantity} y elegiste ${needed}`);
+      if (needed > lot.available) {
+        return this.error.set(`El lote ${lot.lotCode} de "${lot.name}" tiene ${lot.available} disponible(s) y elegiste ${needed}`);
       }
     }
 
@@ -76,8 +77,8 @@ export class AssignOrderDialog {
     from(selected)
       .pipe(
         concatMap((p) => {
-          const product = this.products().find((x) => x.id === this.choices()[p.lineId])!;
-          return this.orders.linkProduct(p.orderId, p.lineId, product);
+          const lot = this.lots().find((x) => x.lotId === this.choices()[p.lineId])!;
+          return this.orders.linkProduct(p.orderId, p.lineId, lot, lot.lotId);
         }),
       )
       .subscribe({
