@@ -2,7 +2,8 @@ import { RouterLink } from '@angular/router';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormControl, ReactiveFormsModule } from '@angular/forms';
-import { catchError, debounceTime, distinctUntilChanged, merge, Observable, of, switchMap, tap } from 'rxjs';
+import { Dialog } from '@angular/cdk/dialog';
+import { catchError, debounceTime, merge, Observable, of, switchMap, tap } from 'rxjs';
 import { InvoicesService } from '../../services/invoice.service';
 import { SalesService, ReceiptPrintFormat } from '../../services/sales.service';
 import {
@@ -13,6 +14,8 @@ import { AuthService } from '../../../../core/services/auth.service';
 import { MANAGEMENT_GROUPS } from '../../../../core/constants/groups';
 import { PdfPreviewDialog } from '../../components/pdf-preview-dialog/pdf-preview-dialog';
 import { DateRangePicker } from '../../../../shared/components/date-range-picker/date-range-picker';
+import { QrScannerDialog } from '../../../../shared/components/qr-scanner-dialog/qr-scanner-dialog';
+import { parseLabelQr, ScannedLabel } from '../../../../shared/utils/qr-label';
 
 const DEFAULT_QUERY: DocumentListQuery = { page: 1, limit: 20, sortBy: 'createdAt', sortDir: 'DESC' };
 
@@ -62,6 +65,8 @@ export class InvoiceList {
   private readonly realtime = inject(RealtimeService);
   private readonly auth = inject(AuthService);
   private readonly fb = inject(FormBuilder);
+  private readonly dialog = inject(Dialog);
+  private readonly expanded = signal<ReadonlySet<string>>(new Set());
   private wasConnected = false;
 
   readonly isAdmin = this.auth.isAdmin;
@@ -168,10 +173,14 @@ export class InvoiceList {
       });
 
     this.search.valueChanges
-      .pipe(debounceTime(350), distinctUntilChanged(), takeUntilDestroyed())
+      .pipe(debounceTime(350), takeUntilDestroyed())
       .subscribe((v) => {
-        this.searchText.set(v);
-        this.patch({ search: v.trim() || undefined });
+        const label = parseLabelQr(v);
+        if (label) this.applyLabel(label);
+        else {
+          this.searchText.set(v);
+          this.patch({ search: v.trim() || undefined, lotCode: undefined });
+        }
       });
 
     this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe((v) => {
@@ -193,6 +202,41 @@ export class InvoiceList {
       if (up && this.wasConnected) untracked(() => this.reload());
       if (up) this.wasConnected = true;
     });
+  }
+
+  // ── Lote / QR / expansión ──
+  private applyLabel(label: ScannedLabel) {
+    this.search.setValue(label.sku, { emitEvent: false });
+    this.searchText.set(label.sku);
+    this.patch({ search: label.sku, lotCode: Number(label.batch) || undefined });
+  }
+
+  openScanner() {
+    this.dialog
+      .open<ScannedLabel>(QrScannerDialog, { width: '24rem', maxWidth: '95vw', autoFocus: 'dialog' })
+      .closed.subscribe((label) => { if (label) this.applyLabel(label); });
+  }
+
+  clearLot() { this.patch({ lotCode: undefined }); }
+
+  isLotMatch(p: DocumentItem['products'][number]) {
+    const q = this.query();
+    return !!q.lotCode && p.lotCode === q.lotCode && p.sku.toUpperCase() === q.search?.toUpperCase();
+  }
+
+  isExpanded(id: string) { return this.expanded().has(id); }
+
+  toggleExpanded(id: string) {
+    this.expanded.update((s) => {
+      const next = new Set(s);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+  }
+
+  visibleProducts(d: DocumentItem) {
+    const list = [...d.products].sort((a, b) => Number(this.isLotMatch(b)) - Number(this.isLotMatch(a)));
+    return this.isExpanded(d.id) ? list : list.slice(0, 3);
   }
 
   // ── Query helpers ──
