@@ -8,7 +8,9 @@ export type InvoiceStatus =
   | 'AUT'
   | 'NAT'
   | 'DEVUELTO';
-
+export interface DocumentProduct {
+  id: string; sku: string; name: string; quantity: number; lotCode: number | null;
+}
 export interface DocumentItem {
   id: string;
   kind: DocKind;
@@ -40,6 +42,7 @@ export interface DocumentItem {
   checkNotes: string | null;
   canCheck: boolean;
   paymentMethods: string[];
+  products: DocumentProduct[];
 }
 
 export interface DocumentListQuery {
@@ -57,6 +60,7 @@ export interface DocumentListQuery {
   sortDir?: 'ASC' | 'DESC';
   includeFilters?: boolean;
   checkStatus?: 'PENDING' | 'CHECKED';
+  lotCode?: number;
 }
 
 export interface FilterOption {
