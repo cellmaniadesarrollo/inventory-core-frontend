@@ -1,4 +1,10 @@
-import { ChangeDetectorRef, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectorRef,
+  Component,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import {
   CreateStockVoucherLine,
@@ -24,6 +30,7 @@ import {
 } from 'rxjs';
 import { ProductOption } from '../../../receipts/types/receipt.types';
 import { DatePipe } from '@angular/common';
+
 /** Producto mínimo de una línea (cubre el que viene de la lista y el del buscador) */
 interface LineProduct {
   id: string;
@@ -52,6 +59,7 @@ const newVoucherLine = (product: LineProduct) =>
 
 type PickGroup = ReturnType<typeof newPick>;
 type VoucherLineGroup = ReturnType<typeof newVoucherLine>;
+
 @Component({
   imports: [ReactiveFormsModule, ImageUpload, Autocomplete, DatePipe],
   selector: 'app-stock-voucher-form-dialog',
@@ -98,7 +106,10 @@ export class StockVoucherFormDialog {
 
   readonly searchOrders = (term: string): Observable<OrderSearchItem[]> => {
     this.orderSearchError.set(null);
-    return this.api.searchOrders(term).pipe(
+    const t = term.trim();
+    const query = t === '#' ? '' : /^\d+$/.test(t) ? `#${t}` : t;
+
+    return this.api.searchOrders(query).pipe(
       catchError(err => {
         this.orderSearchError.set(this.message(err, 'No se pudo buscar la orden'));
         return of([]);
@@ -117,6 +128,15 @@ export class StockVoucherFormDialog {
     this.api.getNewData().subscribe({
       next: d => {
         this.options.set(d);
+
+        // Solo si se abrió con un producto: preseleccionar reparación
+        if (this.input?.product) {
+          const repair = d.reasons.find(
+            r => r.direction === 'OUT' && this.normalize(r.name).includes('reparacion'),
+          );
+          if (repair) this.reasonId.setValue(repair.id);
+        }
+
         this.loading.set(false);
       },
       error: err => {
