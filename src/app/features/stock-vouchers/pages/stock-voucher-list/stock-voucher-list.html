@@ -49,7 +49,7 @@
           </svg>
         </span>
         <input type="text" [formControl]="search" autocomplete="off" maxlength="100"
-          placeholder="Código, orden, empleado o SKU-lote" aria-label="Buscar movimientos"
+          placeholder="Código, orden, quien recibe o SKU-lote" aria-label="Buscar movimientos"
           class="input-field pl-10 pr-10 text-xs py-2 shadow-none focus:ring-2 focus:ring-primary/20" />
         @if (searchText()) {
         <button type="button" (click)="clearSearch()"
@@ -114,9 +114,9 @@
 
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
       <div>
-        <label for="f-employee" class="mb-1 block text-[11px] font-medium text-text-subtle uppercase tracking-wider">Empleado</label>
+        <label for="f-employee" class="mb-1 block text-[11px] font-medium text-text-subtle uppercase tracking-wider">Recibe</label>
         <select id="f-employee" class="input-field text-xs py-2" (change)="setEmployee($any($event.target).value)">
-          <option value="">Todos los empleados</option>
+          <option value="">Quien recibe: todos</option>
           @for (e of employees(); track e.id) {
           <option [value]="e.id" [selected]="e.id === query().employeeId">{{ e.name }}</option>
           }
@@ -206,7 +206,7 @@
           <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-text-subtle">
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
               <span class="font-semibold text-heading">{{ v.reason.name }}</span>
-              <span>Empleado: <b class="text-heading">{{ v.employee.name ?? 'No disponible' }}</b></span>
+              <span>Recibe: <b class="text-heading">{{ v.employee.name ?? 'No disponible' }}</b></span>
               <span>Registrado por: <b class="text-heading">{{ v.createdBy.name ?? 'No disponible' }}</b></span>
               @if (!v.orderNumber) {
               <span>Sin orden</span>
@@ -215,14 +215,14 @@
 
             @if (v.orderNumber) {
             <div class="inline-flex max-w-full items-center gap-2 rounded-full border border-border/80 bg-surface-hover/60 px-3 py-1 text-xs">
-<a [href]="ordenUrl(v.orderId)"
-  class="inline-flex items-center gap-1.5 rounded text-sm font-bold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary"
-  title="Abrir la orden en Órdenes">
-  Orden #{{ v.orderNumber }}
-  <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-    <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H18m0 0v4.5M18 6l-7.5 7.5M9 6H6v12h12v-3" />
-  </svg>
-</a>
+              <a [href]="ordenUrl(v.orderId)"
+                class="inline-flex items-center gap-1.5 rounded text-sm font-bold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary"
+                title="Abrir la orden en Órdenes">
+                Orden #{{ v.orderNumber }}
+                <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H18m0 0v4.5M18 6l-7.5 7.5M9 6H6v12h12v-3" />
+                </svg>
+              </a>
               <span class="text-border" aria-hidden="true">·</span>
               <span class="min-w-0 truncate text-text-subtle">
                 <b class="font-medium text-heading">{{ v.customerName ?? 'No disponible' }}</b>
