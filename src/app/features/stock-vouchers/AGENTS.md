@@ -1,7 +1,7 @@
 # AGENTS.md (stock-vouchers) — Movimientos / vales de stock
 
 > **Archivo:** `src/app/features/stock-vouchers/AGENTS.md`
-> **Alcance:** movimientos de stock (vales): listado, alta de salidas, alta de retornos y detalle. Sus endpoints, contratos, reglas y pendientes.
+> **Alcance:** movimientos de stock (vales): listado, alta de salidas, alta de retornos, detalle y revisión de solicitudes (notificaciones). Sus endpoints, contratos, reglas y pendientes.
 > **Se edita cuando:** cambia algo dentro de `features/stock-vouchers/` o un contrato de `/stock-vouchers`, `/employees/basic` o `/inventory-orders/search`.
 > **Reglas generales** (multipart, idempotencia, montos, fechas, zoneless, estilos): ver `/AGENTS.md`. No se repiten aquí.
 > **Componentes compartidos usados** (`app-autocomplete`, `app-image-upload`, `app-date-range-picker`, visor): ver `src/app/shared/AGENTS.md`.
@@ -17,6 +17,7 @@ Hecho:
 - **Alta de salida** (`StockVoucherFormDialog`): motivo, empleado, orden (si el motivo la exige), productos, lotes, seriales y fotos por producto.
 - **Alta de retorno** (`StockVoucherReturnDialog`): se abre desde el botón "Retornar" de la lista o "Registrar retorno" del detalle, solo cuando `canReturn` es `true`.
 - **Detalle en modal** (`StockVoucherDetailDialog`): cabecera, líneas, equipos con IMEI, fotos, navegación salida ↔ retorno y botón de retorno.
+- **Revisión de solicitudes** (`ReviewBell` y `StockVoucherReviewDialog`): campanita con aviso, aceptar o rechazar (sección 5.6 y 5.7).
 
 Pendiente: filtro por orden y nombre del producto en el detalle (sección 6).
 
@@ -27,15 +28,22 @@ features/stock-vouchers/
 ├── AGENTS.md                      # este archivo
 ├── stock-vouchers.routes.ts       # STOCK_VOUCHERS_ROUTES
 ├── pages/
-│   └── stock-voucher-list/        # StockVoucherList: filtros, tarjetas, paginación, botón "Retornar"
+│   ├── stock-voucher-list/        # StockVoucherList: filtros, tarjetas, paginación, botón "Retornar"
+│   └── spare-cancellation-list/   # (sin documentar)
 ├── components/
 │   ├── stock-voucher-form-dialog/     # StockVoucherFormDialog: alta de salida (lotes, seriales, fotos)
 │   ├── stock-voucher-return-dialog/   # StockVoucherReturnDialog: alta de retorno (recibe el VoucherDetail de la salida)
-│   └── stock-voucher-detail-dialog/   # StockVoucherDetailDialog: detalle de solo lectura + "Registrar retorno"
+│   ├── stock-voucher-detail-dialog/   # StockVoucherDetailDialog: detalle de solo lectura + "Registrar retorno"
+│   ├── stock-voucher-review-dialog/   # StockVoucherReviewDialog: aceptar o rechazar una solicitud
+│   ├── stock-voucher-lines/           # (sin documentar)
+│   ├── spare-cancellation-approve-dialog/  # (sin documentar)
+│   └── spare-cancellation-reject-dialog/   # (sin documentar)
 ├── services/
-│   └── stock-vouchers.service.ts      # StockVouchersService (base = `${apiUrl}/stock-vouchers`)
+│   ├── stock-vouchers.service.ts      # StockVouchersService (base = `${apiUrl}/stock-vouchers`)
+│   └── spare-cancellations.service.ts # (sin documentar)
 └── types/
-    └── stock-voucher.types.ts
+    ├── stock-voucher.types.ts
+    └── spare-cancellation.types.ts    # (sin documentar)
 ```
 
 Quién abre a quién:
@@ -44,7 +52,7 @@ Quién abre a quién:
 - `StockVoucherDetailDialog` abre `StockVoucherReturnDialog` con el detalle que ya tiene y `ImageLightboxDialog` para las fotos.
 - `StockVoucherReturnDialog` no importa de la lista ni del detalle.
 
-Métodos que los componentes esperan del servicio (**asumido por el uso; el archivo del servicio no se ha visto**): `list(query, includeFilters)`, `getOne(id)`, `getNewData()`, `create(body, lineImages)`, `getLots(productId)`, `getEmployees()`, `searchOrders(term)` y `searchProducts(term)`.
+Métodos del servicio: `list(query, includeFilters)`, `getOne(id)`, `getNewData()`, `create(body, lineImages)`, `getLots(productId)`, `getEmployees()`, `searchOrders(term)`, `searchProducts(term, limit)`, `pendingReviewCount()`, `pendingReviewList()`, `review(id, body, photos)`, `autoAcceptedList()` y `markAutoSeen(ids)`.
 
 ## 3. Endpoints
 
@@ -61,6 +69,11 @@ Base: `StockVouchersService.base` = `${environment.apiUrl}/stock-vouchers`. **Ve
 | Empleados | `GET /employees/basic` (**fuera de la base**) → `Employee[]` (`id, username, name`) | Lista (filtro), form de salida |
 | Buscar órdenes | `GET /inventory-orders/search?search=` (**fuera de la base**; vacío devuelve las 20 más recientes) → `OrderSearchItem[]` | Form de salida |
 | Buscar productos | `GET /receipts/products/search` (reutilizado de `receipts`) | Form de salida |
+| Pendientes de revisión | `GET /stock-vouchers?reviewStatus=PENDING` | Campanita |
+| Autoaceptadas sin ver | `GET /stock-vouchers?autoUnseen=true` | Campanita |
+| Marcar como vistas | `POST /stock-vouchers/auto-seen` con `{ ids }` → `{ updated }` | Campanita |
+| Revisar solicitud | `PATCH /stock-vouchers/:id/review` (multipart) → `{ voucherId, status, returnVoucherId }` | Diálogo de revisión |
+
 ## 4. Contratos
 
 ### 4.1 Listado: `GET /stock-vouchers`
@@ -69,7 +82,8 @@ Parámetros y búsqueda:
 
 - `filters` (con `reasons`) solo viene con `includeFilters=true`.
 - `search`: solo dígitos (hasta 9) coincide con el **código del vale o el número de orden** (puede traer ambos); cualquier otro texto busca por nombre de empleado (ILIKE, sensible a tildes). `#123` **no** funciona aquí: se envía `123`.
-- `orderId` es el id interno de la orden (el de `inventory-orders/search`), no el número visible.
+- `orderId` es el id interno de la orden (el de `inventory-orders/search`), no el número visible. **Ojo:** el tipo `ListVouchersQuery` no lo incluye.
+- El tipo `ListVouchersQuery` admite además `transferOnly` y `cancelPending`.
 - `from`/`to` `AAAA-MM-DD`, rango inclusivo en hora de America/Guayaquil.
 - Errores 400 llegan en español desde el DTO.
 
@@ -87,12 +101,16 @@ Item (`VoucherListItem`):
 | `returnedQuantity`, `pendingQuantity`, `returnStatus` | Solo en salidas; `null` en retornos |
 | `returnCount`, `photoCount` | Cantidad de retornos y de fotos |
 | **`canReturn`** | Única condición que el front usa para mostrar "Retornar" en la fila. `false` en retornos |
-| `returnBlock` | Motivo por el que no se puede retornar; `null` si `canReturn`. En retornos es `IS_RETURN` |
+| `returnBlock` | Motivo por el que no se puede retornar; `null` si `canReturn`. Valores conocidos: `IS_RETURN`, `TRANSFER` |
+| `review` | `{ status: PENDING\|ACCEPTED\|REJECTED, autoAccepted, reviewedBy, reviewedAt, note }` o `null` |
+| `lines`, `coverPhotoUrl` | Resumen de líneas (`salePrice` tipado como `number`) y foto de portada |
+| `transfer` | `{ id, role: FROM\|TO, otherOrderId, otherOrderNumber }` o `null` |
+| `pendingCancellations` | Número de anulaciones pendientes |
 
 Sin confirmar con el backend:
 
 - `returnStatus`: se asume `NONE | PARTIAL | FULL` (solo se confirmó `PARTIAL`). Un valor desconocido se muestra crudo.
-- `returnBlock`: solo se conoce `IS_RETURN`; falta la lista completa.
+- `returnBlock`: se conocen `IS_RETURN` y `TRANSFER`; falta confirmar la lista completa.
 - Nulabilidad real de `orderStatus`, `customerName` y `createdBy.name` (se marcaron anulables por prudencia).
 
 La lista puede ir unos instantes por detrás del estado real de la orden. Al pulsar "Retornar" el front revalida con `GET /stock-vouchers/:id` y el servidor valida igual al crear.
@@ -104,7 +122,7 @@ La lista puede ir unos instantes por detrás del estado real de la orden. Al pul
 - `originVoucher` solo en retornos; `returns[]` solo en salidas (más antiguo → más nuevo).
 - Cada línea trae `productSku` (**no** el nombre), `lotCode`, `unitCost` y `salePrice` (strings, snapshot del lote), `billableInSales`, `billableInRepairOrders`, `originLineId`, `units` (vacío si es por cantidad) y `attachments` (fotos por línea con URL firmada de 30 min).
 - `returned` y `pending` solo existen en salidas. `units[].returned` solo sirve en salidas.
-- **El detalle aún no trae `canReturn` ni `returnBlock`**: `StockVoucherDetailDialog` lo calcula en el front. Pendiente pedirlos al backend.
+- El detalle trae `canReturn` y `returnBlock` (opcionales en el tipo), además de `review` (con `returnVoucherId` y `photos`) y `transfer`.
 - Errores: 400 si `:id` no es UUID (mensaje en inglés de `ParseUUIDPipe`), 404 "El vale no existe" (también de otra empresa).
 
 ### 4.3 Crear: `POST /stock-vouchers` (campo `data`)
@@ -173,7 +191,7 @@ Respuesta 201 `StockVoucherCreated` (`id`, `code`, `direction`, `reason`, `emplo
 - Muestra `unitCost` y `salePrice` tal cual. `units[].returned` y `returned`/`pending` solo se muestran en salidas (`isOut()`).
 - Solo hay `productSku`; el nombre del producto no viene en el contrato (pendiente).
 - **Pie:** botón "Registrar retorno" (solo si `canReturn()`) y "Cerrar". Un aviso `notice` verde de 5 s confirma el retorno.
-- **`canReturn()` del detalle** se calcula en el front hasta que el backend lo mande: `direction === 'OUT'`, `reason.isReturnable`, alguna línea con `pending > 0` y `order.statusId !== 8` (ENTREGADA). El servidor valida igual.
+- **`canReturn()` del detalle** (sin verificar contra el código): se calculaba en el front con `direction === 'OUT'`, `reason.isReturnable`, alguna línea con `pending > 0` y `order.statusId !== 8` (ENTREGADA). El backend ya envía `canReturn`. El servidor valida igual.
 - `openReturn()` abre `StockVoucherReturnDialog` con el `VoucherDetail` ya cargado. Al cerrar con resultado: `changed = true` (el listado recarga al cerrar el detalle), aviso y `reload()`.
 - `close()` devuelve `changed` (`true` si hubo retorno) para que el listado recargue.
 - Botón oculto, no deshabilitado, cuando no se puede retornar.
@@ -204,7 +222,46 @@ Respuesta 201 `StockVoucherCreated` (`id`, `code`, `direction`, `reason`, `emplo
 - Se envía `originVoucherId` y, por línea, `originLineId`, `quantity` y `unitIds` (solo seriales). **No** se envía `lotId`, `employeeId` ni `orderId`.
 - Cada línea seleccionada lleva sus propias fotos (`photos_<índice>` alineado con `lines`).
 - Los errores del servidor (por ejemplo orden entregada) se muestran tal cual en el pie.
+### 5.6 Notificaciones de revisión (`ReviewBell`, `app-review-bell`)
+
+Campanita con modal de solicitudes de repuesto por revisar. Ubicación: `shared/components/review-bell/`. No tiene ruta de Angular.
+
+- **Quién la ve:** `COMPANY_ADMIN`, `ADMINS` y `CONTADOR` (`BELL_GROUPS`).
+- Consulta al iniciar y cada 30 s (`POLL_MS`). Si una petición falla, se ignora el ciclo completo.
+- Insignia: pendientes + autoaceptadas sin ver (`99+` si pasa de 99).
+- En la primera carga abre el modal si hay algo, una vez por sesión (`sessionStorage`, clave `review-modal-shown`).
+- Si luego suben las pendientes o las autoaceptadas, muestra un aviso de 6 s y la campana parpadea.
+- **Autoaceptadas:** aceptadas solas porque se entregó la orden. "Marcar como vistas" las quita.
+- Clic en una solicitud: abre `StockVoucherReviewDialog` con `{ id }`; si cierra con `true`, recarga la lista.
+- El modal se cierra con ✕, "Cerrar", clic fuera o Escape.
+
+**Limitaciones:**
+- Muestra máximo 20 pendientes.
+- Las autoaceptadas se cuentan con `items.length`, no con `meta.total`: máximo 20.
+- El permiso se evalúa al crear el componente: si los grupos cargan después, no inicia la consulta.
+- Escape con el diálogo de revisión abierto puede cerrar también el modal de la campana (sin probar).
+- La fecha usa `DatePipe` sin `'-0500'`, contra la regla de 5.1.
+
+### 5.7 Revisar solicitud (`StockVoucherReviewDialog`)
+
+Recibe `{ id }` y carga con `getOne(id)`. Muestra orden, cliente, solicitante, fecha, líneas (SKU, cantidad, lote, `salePrice`, seriales) y nota.
+
+- Aceptar y rechazar solo aparecen si `review.status === 'PENDING'`.
+- **Aceptar:** envía `{ decision: 'ACCEPT' }`.
+- **Rechazar:** `{ decision: 'REJECT', note }`; motivo obligatorio (máx. 500). La pantalla avisa que el repuesto vuelve al stock y se quita de la orden.
+- **Multipart:** `data` (JSON) y fotos en `photos_0`. Opcionales, máx. 5, solo imágenes, sin validación de tamaño en el front.
+- Ya revisada: muestra estado, quién, fecha, motivo (si no fue automática) y fotos.
+- Al guardar cierra con `true`.
+
+**Limitaciones:**
+- Se abre sin `disableClose`: con Escape o clic fuera se cierra aun mientras guarda, no devuelve `true` y no libera las URL de las fotos.
+- Las fechas usan `DatePipe` sin `'-0500'`.
+
 ## 6. Pendientes del módulo
+
+**Notificaciones:**
+
+- Mover `review-bell` de `shared` a esta feature.
 
 **Probar el retorno de punta a punta** (aún no se ha hecho):
 
@@ -218,9 +275,9 @@ Respuesta 201 `StockVoucherCreated` (`id`, `code`, `direction`, `reason`, `emplo
 **Contrato del backend (confirmar):**
 
 - Valores reales de `returnStatus` (hoy se asume `NONE | PARTIAL | FULL`; solo se confirmó `PARTIAL`).
-- Lista completa de `returnBlock` (hoy solo `IS_RETURN`). Con ella, mostrar un `title` explicativo cuando no hay botón (orden entregada, sin pendientes, motivo no retornable...).
+- Lista completa de `returnBlock` (se conocen `IS_RETURN` y `TRANSFER`). Con ella, mostrar un `title` explicativo cuando no hay botón.
 - Nulabilidad real de `orderStatus`, `customerName` y `createdBy.name` en el listado.
-- Pedir `canReturn` y `returnBlock` también en `GET /stock-vouchers/:id` para no duplicar la regla del front.
+- Revisar que `StockVoucherDetailDialog` use el `canReturn` del backend en lugar de calcularlo.
 - Pedir `productName` en las líneas del detalle (hoy solo `productSku`).
 - Límites de fotos por línea (se asumió 5 por producto y 5 MB por imagen) y si un retorno puede llevar fotos en todas sus líneas.
 - Prefijo real del gateway para `/stock-vouchers`, `/employees/basic` y `/inventory-orders/search`.
@@ -339,7 +396,7 @@ returnStatusLabel(s: string | null) { return s ? (RETURN_STATUS_LABEL[s] ?? s) :
 ## 8. Datos de esta feature que NO están en el contexto
 
 - **Código real de `stock-voucher-return-dialog`** (`.ts` y `.html`): se escribió en un hilo y no se ha pegado de vuelta. La sección 5.5 describe lo que se diseñó, no lo que está en el repositorio.
-- **Código de `stock-vouchers.service.ts`:** los métodos de la sección 2 se asumen por cómo los usan los componentes.
+- **Sin documentar:** anulación de repuestos (página, diálogos, servicio y tipos), `stock-voucher-lines` y las pantallas de traspasos.
 - Cambios aplicados al `.ts` y `.html` de `StockVoucherDetailDialog` y `StockVoucherList` tras las partes 3A/3B y 2 de este hilo (botón "Retornar", `returningId`, `reloadTick`, `notice`): se propusieron, pero no se ha visto el archivo resultante.
 - Los `.css` de los componentes (se asumen vacíos) y `stock-vouchers.routes.ts` actual (solo se conoce su nombre `STOCK_VOUCHERS_ROUTES`).
 - Código de `date-range-picker`: no se sabe si garantiza `dateFrom <= dateTo` ni su estado vacío (ver `src/app/shared/AGENTS.md`).

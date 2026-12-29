@@ -33,7 +33,12 @@
             <div>
               <p class="font-medium text-heading">{{ l.description }}</p>
               <p class="text-xs text-primary">
-                @if (l.productId) { {{ l.productSku || 'Vinculado' }} {{ l.productName }} }
+                @if (l.productId) {
+                  <p class="text-xs text-primary">
+                    SKU {{ l.productSku }}
+                    @if (l.lotCodes) { , lote {{ l.lotCodes }} }
+                  </p>
+                }
               </p>
               <p class="text-xs text-body">Cantidad: {{ l.quantity }}</p>
             </div>
