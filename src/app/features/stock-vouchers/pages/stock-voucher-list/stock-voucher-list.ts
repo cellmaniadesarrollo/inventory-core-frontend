@@ -25,6 +25,7 @@ import {
   SpareCancellationRejectDialogData, SpareCancellationRejectResult,
 } from '../../types/spare-cancellation.types';
 import { StockVoucherLines } from '../../components/stock-voucher-lines/stock-voucher-lines';
+import { environment } from '../../../../../environments/environment';
 
 const DIRECTION_LABEL: Record<VoucherDirection, string> = { OUT: 'Salida', IN: 'Retorno' };
 const DIRECTION_CLASS: Record<VoucherDirection, string> = {
@@ -358,5 +359,8 @@ export class StockVoucherList {
         else this.error.set(result.message);
         this.refreshAfterCancellation(voucherId);
       });
+  }
+  ordenUrl(orderId: number | null) {
+    return `${environment.ordenesUrl}/app/ordenes/orden-status/${orderId}`;
   }
 }
