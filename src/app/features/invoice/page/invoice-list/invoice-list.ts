@@ -411,4 +411,11 @@ export class InvoiceList {
 
   closeDetail() { this.detail.set(null); this.detailLoading.set(false); this.detailTitle.set(''); }
   dismissError() { this.error.set(null); }
+  isFromOrder(d: DocumentItem) { return /^ORD/i.test(d.source ?? ''); }
+
+  cardClass(d: DocumentItem) {
+    return this.isFromOrder(d)
+      ? 'border-orange-500/40 border-l-4 border-l-orange-500 bg-orange-500/10 hover:bg-orange-500/15'
+      : 'border-border/80 bg-surface/80 hover:border-primary/40 hover:bg-surface';
+  }
 }
