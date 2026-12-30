@@ -35,6 +35,7 @@ import { PdfPreviewDialog, PreviewDialogData } from '../../../../shared/componen
 import { ImageLightboxDialog, LightboxData } from '../../../../shared/components/image-lightbox-dialog/image-lightbox-dialog';
 import { parseLabelQr, ScannedLabel } from '../../../../shared/utils/qr-label';
 import { QrScannerDialog } from '../../../../shared/components/qr-scanner-dialog/qr-scanner-dialog';
+import { AssignOrderDialog } from '../../components/assign-order-dialog/assign-order-dialog';
 
 const STATUS_CLASS: Record<ReceiptStatus, string> = {
   REGISTERED: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
@@ -469,5 +470,18 @@ export class ReceiptList {
   fmtDate(d: string) {
     const [y, m, day] = (d ?? '').slice(0, 10).split('-');
     return `${day}/${m}/${y}`;
+  }
+
+  openAssign(r: ReceiptListItem) {
+    this.dialog
+      .open<boolean>(AssignOrderDialog, {
+        data: { id: r.id, code: r.code },
+        width: '32rem',
+        maxWidth: '95vw',
+        disableClose: true,
+      })
+      .closed.subscribe((ok) => {
+        if (ok) this.flash(`Ingreso #${r.code} asignado a pedidos`);
+      });
   }
 }

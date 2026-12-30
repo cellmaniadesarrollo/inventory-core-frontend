@@ -10,11 +10,11 @@
 | Archivo | Ruta | Qué contiene | Pegarlo cuando |
 |---|---|---|---|
 | **Raíz** (este) | `/AGENTS.md` | Reglas generales del proyecto | Siempre |
-| **Shared** | `src/app/shared/AGENTS.md` | API y trampas de `autocomplete`, `image-upload`, `date-range-picker`, `image-lightbox-dialog`, `camera-dialog`, `label-print-dialog` y `LabelsService` | Se usa o modifica un componente o servicio compartido |
+| **Shared** | `src/app/shared/AGENTS.md` | API y trampas de `autocomplete`, `image-upload`, `date-range-picker`, `image-lightbox-dialog`, `camera-dialog`, `label-print-dialog`, `review-bell` y `LabelsService` | Se usa o modifica un componente o servicio compartido |
 | **Products** | `src/app/features/products/AGENTS.md` | Endpoints, reglas y pendientes de productos | Se toca productos |
 | **Suppliers** | `src/app/features/suppliers/AGENTS.md` | Endpoints, reglas y pendientes de proveedores | Se toca proveedores |
 | **Receipts** | `src/app/features/receipts/AGENTS.md` | Ingresos, pagos, etiquetas e importación por clave de acceso del SRI | Se toca ingresos, etiquetas o SRI |
-| **Stock-vouchers** | `src/app/features/stock-vouchers/AGENTS.md` | Movimientos: salidas, retornos, listado y detalle | Se toca movimientos |
+| **Stock-vouchers** | `src/app/features/stock-vouchers/AGENTS.md` | Movimientos: salidas, retornos, listado, detalle y revisión de solicitudes | Se toca movimientos o sus notificaciones |
 
 Si una tarea cruza features (por ejemplo, movimientos reutiliza `GET /receipts/products/search`), pegar el archivo de cada una.
 
@@ -56,7 +56,7 @@ Estado general:
 | Productos | Listado con filtros, creación con imágenes y detalle | `features/products/AGENTS.md` |
 | Proveedores | Listado, alta, detalle con edición en línea y activar/desactivar | `features/suppliers/AGENTS.md` |
 | Ingresos | Listado, alta (con líneas sin inventario, importación por clave del SRI e impresión de etiquetas), detalle, pagos y reimpresión de etiquetas | `features/receipts/AGENTS.md` |
-| Movimientos (vales de stock) | Listado, salidas, retornos y detalle | `features/stock-vouchers/AGENTS.md` |
+| Movimientos (vales de stock) | Listado, salidas, retornos, detalle y revisión de solicitudes | `features/stock-vouchers/AGENTS.md` |
 | Stock (existencias por producto/lote) | Aún no existe como pantalla | — |
 
 - **Etiquetas:** no es una feature con ruta propia; son un servicio y un modal en `shared` (`LabelsService`, `LabelPrintDialog`) que hoy usa `receipts`. Detalle en `src/app/shared/AGENTS.md`.
@@ -94,7 +94,7 @@ src/
     │   ├── AGENTS.md              # API de los componentes compartidos
     │   ├── services/              # labels.service.ts
     │   ├── types/                 # label.types.ts (luego, paginación)
-    │   └── components/            # theme-toggle, autocomplete, date-range-picker, image-upload, camera-dialog, image-lightbox-dialog, label-print-dialog
+    │   └── components/            # theme-toggle, autocomplete, date-range-picker, image-upload, camera-dialog, image-lightbox-dialog, label-print-dialog, review-bell
     └── features/
         ├── auth/login/
         ├── dashboard/
@@ -113,6 +113,7 @@ Cada feature es el equivalente standalone de un "módulo": su propia carpeta con
 - `products/types/product.types.ts` importa `ProductOption` desde `receipt.types.ts`. **`receipt.types.ts` no debe importar de `product.types.ts`** (crearía un ciclo).
 - `receipts` importa `PrinterType` desde `shared/types/label.types.ts` y usa `LabelPrintDialog` y `LabelsService` de `shared`. **`shared` no importa nada de ninguna feature**: quien abre el modal arma los `items`.
 - Ya son **tres** features que usan paginación: mover `PaginationMeta` y `PaginatedResponse` a `shared/types` (pendiente global, sección 9). La carpeta ya existe con `label.types.ts`.
+- **Excepción actual:** `shared/components/review-bell` importa de `features/stock-vouchers` (pendiente moverla).
 
 ## 4. Rendering, routing, HTTP y estado (general)
 
@@ -124,7 +125,7 @@ Cada feature es el equivalente standalone de un "módulo": su propia carpeta con
 - **HTTP:** `provideHttpClient(withInterceptors([authInterceptor]))`. El interceptor solo añade `Authorization: Bearer <token>` (no toca `Content-Type`, así que los `FormData` funcionan) y llama a `logout()` ante un 401 (salvo si la URL contiene `/auth/login`). La empresa y el usuario salen del token: no se envían en las peticiones.
 - **Base de cada servicio:** cada servicio define una constante `base` (`${environment.apiUrl}/<recurso>`). Si el gateway cambia un prefijo, se corrige en esa constante. Un endpoint fuera de la base del servicio usa `environment.apiUrl` directo.
 - **Sesión:** `AuthService` guarda el token en un signal; va a `localStorage` con "remember" y a `sessionStorage` si no (clave `token`). `user()` es el payload decodificado del JWT.
-- **Otras claves de storage:** `inventario-theme`, `inventario-sidebar-collapsed`.
+- **Otras claves de storage:** `inventario-theme`, `inventario-sidebar-collapsed`, `review-modal-shown` (`sessionStorage`, campanita de revisión).
 - **Estado de pantalla:** signals. En listados, un signal `query` es la fuente de verdad: `toObservable(...).pipe(switchMap(...))` dispara cada carga y cancela la anterior. Para forzar recarga con los mismos filtros se usa un contador (`reloadTick`) combinado con `query`. Un detalle que necesita recargar el mismo registro usa el mismo patrón (id + `reloadTick`): reasignar un signal con el mismo valor no emite.
 - **Mensajes de error del backend:** `message` puede ser un arreglo; se unen con `', '` y se muestran en un aviso dentro de la pantalla (no hay sistema de toasts).
 
@@ -404,9 +405,11 @@ reload() { this.reloadTick.update(n => n + 1); }
 - **Prefijos del gateway:** confirmar los prefijos reales de `/receipts`, `/stock-vouchers`, `/labels`, `/employees/basic` y `/inventory-orders/search` (se cambian en la constante `base` de cada servicio).
 - **Tests:** desactivados al generar (`skipTests: true`); decidir si se activan para servicios y lógica de formularios.
 - **Lint y formato:** no hay script de lint; falta definir ESLint y fijar la configuración de Prettier.
+- Mover `review-bell` de `shared` a `features/stock-vouchers`.
 
 ## 10. Datos generales que NO están en el contexto
 
+- **Features y carpetas vistas en el árbol pero sin describir en este archivo:** `clients`, `invoice`, `payment-checks`, `sales-orders`, `shopify`, `signature`, `stock-transfers`, además de `core/constants`, `core/guards` (`admin`, `role`) y `realtime.service.ts`.
 - Script o configuración de **lint** (ESLint) y configuración de Prettier.
 - Versión instalada de `@angular/cdk` y contenido exacto de `app.config.ts`, `app.ts` y los `tsconfig*.json`.
 - Código de `auth.service.ts`, `auth.guard.ts` y `theme-toggle`.

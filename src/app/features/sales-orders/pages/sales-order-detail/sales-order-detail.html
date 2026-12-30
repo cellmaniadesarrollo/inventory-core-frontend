@@ -1,0 +1,218 @@
+<section class="mx-auto max-w-3xl space-y-4">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <a routerLink="/pedidos" class="text-sm font-semibold text-primary hover:underline">Volver a pedidos</a>
+  </div>
+
+  @if (error()) {
+    <p role="alert" class="rounded-xl border border-red-300/60 bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300">
+      {{ error() }}
+    </p>
+  }
+
+  @if (order(); as o) {
+    <div class="surface-card space-y-4 p-5">
+      <div class="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h1 class="text-xl font-semibold text-heading">{{ o.customerName }}</h1>
+          <p class="text-sm text-body">Pedido {{ o.number }}, {{ o.createdAt | date: 'dd/MM/yyyy HH:mm' }}</p>
+          <button type="button" (click)="printTicket('PEDIDO', undefined, true)"
+            aria-label="Imprimir pedido" title="Imprimir pedido"
+            class="mt-1 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border text-primary hover:bg-surface-hover">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+              stroke-linejoin="round" class="h-5 w-5" aria-hidden="true">
+              <path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6z" />
+            </svg>
+          </button>
+          @if (printMsg()) {
+            <p role="status" class="text-xs text-body">{{ printMsg() }}</p>
+          }
+        </div>
+        <span class="rounded-full border border-border px-3 py-1 text-xs font-semibold text-heading">
+          {{ stageLabel(o.stage) }}
+        </span>
+      </div>
+
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p class="text-sm text-body">Saldo pendiente</p>
+          <p class="text-4xl font-bold text-heading">{{ o.balance | currency: 'USD' }}</p>
+        </div>
+
+        @if (o.stage === 'LISTO_PARA_FACTURAR') {
+          <div class="flex flex-wrap items-center justify-end gap-3">
+            @if (emissionPoints().length > 1) {
+              <select aria-label="Punto de emisión" class="input-field"
+                (change)="emissionPointId.set($any($event.target).value)">
+                @for (p of emissionPoints(); track p.id) {
+                  <option [value]="p.id" [selected]="p.id === emissionPointId()">{{ p.code }} · {{ p.name }}</option>
+                }
+              </select>
+            }
+            @if (confirming()) {
+              <span class="text-sm text-body">
+                ¿Emitir el comprobante por {{ o.total | currency: 'USD' }}?
+              </span>
+              <button type="button" (click)="confirming.set(false)" [disabled]="invoicing()"
+                class="text-sm font-semibold text-text hover:underline">Cancelar</button>
+              <button type="button" (click)="invoice()" [disabled]="invoicing()" class="btn-primary">
+                {{ invoicing() ? 'Emitiendo...' : 'Sí, emitir' }}
+              </button>
+            } @else {
+              <button type="button" (click)="confirming.set(true)" class="btn-primary"
+                [disabled]="!buyer() || finalConsumerExceeded()">
+                Emitir comprobante
+              </button>
+            }
+          </div>
+        }
+      </div>
+
+      @if (o.stage === 'LISTO_PARA_FACTURAR') {
+        <!-- Solo aparece si no se pudo cargar el cliente del pedido -->
+        @if (!buyer() && !loadingBuyer()) {
+          <p class="text-sm text-body">No se cargaron los datos del cliente. Búscalo para facturar.</p>
+          <input #q type="search" autocomplete="off" aria-label="Buscar cliente" class="input-field w-full"
+            placeholder="Cédula, RUC o nombre" (input)="searchBuyer(q.value)" />
+          @for (r of buyerResults(); track r.idNumber + r.name) {
+            <button type="button" (click)="selectBuyer(r)" class="block w-full px-3 py-2 text-left text-sm hover:bg-surface-hover">
+              {{ r.name }} · {{ r.idNumber }}
+            </button>
+          }
+        }
+        @if (finalConsumerExceeded()) {
+          <p class="text-sm text-red-700 dark:text-red-300">Consumidor final no puede superar $50.</p>
+        }
+      }
+    </div>
+
+    <div class="surface-card p-5">
+      <h2 class="mb-2 font-semibold text-heading">Productos</h2>
+      <ul class="divide-y divide-border">
+        @for (l of o.lines; track l.id) {
+          <li class="flex items-start justify-between gap-3 py-3 text-sm">
+            <div>
+              <p class="font-medium text-heading">{{ l.description }}</p>
+              @if (l.productId) {
+                <p class="text-xs text-primary">
+                  SKU {{ l.productSku }}
+                  @if (l.lotCodes) { , lote {{ l.lotCodes }} }
+                </p>
+              }
+              <p class="text-xs text-body">Cantidad: {{ l.quantity }}</p>
+            </div>
+            <span class="font-semibold text-text">{{ l.finalTotal ?? l.unitPrice * l.quantity | currency: 'USD' }}</span>
+          </li>
+        }
+      </ul>
+      @if (o.notes) {
+        <p class="border-t border-border pt-3 text-sm text-body">{{ o.notes }}</p>
+      }
+    </div>
+
+    @if (o.status === 'OPEN' && +o.balance > 0) {
+      <form [formGroup]="form" (ngSubmit)="pay()" class="surface-card grid gap-3 p-5 sm:grid-cols-2">
+        <div class="flex items-center justify-between sm:col-span-2">
+          <h2 class="font-semibold text-heading">Registrar abono</h2>
+          <button type="button" (click)="payAll()" class="text-sm font-semibold text-primary hover:underline">
+            Pagar todo el saldo
+          </button>
+        </div>
+        <label class="text-sm text-body">Monto
+          <input type="number" step="0.01" min="0.01" formControlName="amount" class="input-field w-full"
+            (wheel)="$any($event.target).blur()" />
+        </label>
+        <label class="text-sm text-body">Forma de pago
+          <select formControlName="method" class="input-field w-full">
+            @for (m of methods(); track m.code) {
+              <option [value]="m.code">{{ m.name }}</option>
+            }
+          </select>
+        </label>
+
+        @if (form.controls.method.value === '20') {
+          <label class="text-sm text-body sm:col-span-2">Número de transferencia o referencia *
+            <input formControlName="reference" class="input-field w-full" />
+          </label>
+          <div class="sm:col-span-2">
+            <app-image-upload [(files)]="voucher" [max]="1" label="Foto del comprobante"
+              accept="image/jpeg,image/png,image/webp,application/pdf" />
+          </div>
+        }
+
+        <div class="flex justify-end sm:col-span-2">
+          <button type="submit" class="btn-primary" [disabled]="saving()">
+            {{ saving() ? 'Guardando...' : 'Registrar abono' }}
+          </button>
+        </div>
+      </form>
+    }
+
+    @if (o.status === 'INVOICED') {
+      <div class="surface-card flex flex-wrap items-center justify-between gap-3 p-5 text-sm">
+        <span class="font-semibold text-heading">Pedido emitido</span>
+        <div class="flex flex-wrap gap-4">
+          <a routerLink="/facturas" class="font-semibold text-primary hover:underline">Ver venta</a>
+        </div>
+      </div>
+    }
+
+    <div class="surface-card p-5">
+      <h2 class="mb-2 font-semibold text-heading">Historial de abonos</h2>
+      <ul class="divide-y divide-border">
+        @for (p of o.payments; track p.id; let i = $index) {
+          <li class="flex items-center gap-3 py-3 text-sm" [class.opacity-50]="p.voidedAt">
+            @if (p.proofUrl) {
+              <button type="button" (click)="openProof(p.proofUrl)" aria-label="Ver comprobante"
+                class="h-12 w-12 shrink-0 cursor-pointer overflow-hidden rounded-lg border border-border">
+                @if (isPdf(p.proofUrl)) {
+                  <span class="text-xs font-semibold text-body">PDF</span>
+                } @else {
+                  <img [src]="p.proofUrl" alt="" class="h-full w-full object-cover" />
+                }
+              </button>
+            }
+            <div class="min-w-0 flex-1">
+              <p class="font-medium text-heading">Pago {{ i + 1 }} · {{ methodName(p.method) }} {{ p.voidedAt ? '(anulado)' : '' }}</p>
+              <p class="text-xs text-body">{{ p.paidAt | date: 'dd/MM/yyyy HH:mm' }} {{ p.collectedByName }}</p>
+              @if (p.reference) {
+                <p class="text-xs text-text-subtle">Ref. {{ p.reference }}</p>
+              }
+            </div>
+            <span class="font-semibold text-text" [class.line-through]="p.voidedAt">{{ p.amount | currency: 'USD' }}</span>
+            @if (!p.voidedAt) {
+              <button type="button" (click)="printTicket('ABONO', p.id, true)"
+                aria-label="Imprimir abono" title="Imprimir abono"
+                class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border text-primary hover:bg-surface-hover">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                  stroke-linejoin="round" class="h-4 w-4" aria-hidden="true">
+                  <path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6z" />
+                </svg>
+              </button>
+            }
+          </li>
+        } @empty {
+          <li class="py-3 text-sm text-body">Sin abonos todavía.</li>
+        }
+      </ul>
+    </div>
+  } @else if (!error()) {
+    <p class="text-body">Cargando...</p>
+  }
+
+  @if (preview(); as v) {
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" (click)="preview.set(null)">
+      <div role="dialog" aria-modal="true" aria-label="Comprobante"
+        class="surface-card w-full max-w-lg space-y-3 p-3" (click)="$event.stopPropagation()">
+        <div class="flex items-center justify-between text-sm">
+          <a [href]="v.url" target="_blank" rel="noopener" class="text-primary">Abrir en otra pestaña</a>
+          <button type="button" (click)="preview.set(null)" class="font-semibold text-heading">Cerrar</button>
+        </div>
+        @if (v.pdf) {
+          <iframe [src]="v.pdf" title="Comprobante" class="h-[75dvh] w-full rounded-lg"></iframe>
+        } @else {
+          <img [src]="v.url" alt="Comprobante del abono" class="mx-auto max-h-[75dvh] rounded-lg object-contain" />
+        }
+      </div>
+    </div>
+  }
+</section>
