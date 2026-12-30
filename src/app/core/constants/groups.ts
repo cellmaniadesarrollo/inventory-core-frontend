@@ -44,3 +44,6 @@ export const ACCESS = {
   paymentChecks: PAYMENT_CHECK_GROUPS,
   shopify: ECOMMERCE_GROUPS,
 } as const;
+
+// Notas de crédito y devoluciones
+export const CREDIT_RETURN_GROUPS: readonly string[] = [...ADMIN_GROUPS, GROUPS.CONTADOR];
