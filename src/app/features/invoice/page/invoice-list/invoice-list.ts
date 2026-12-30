@@ -415,7 +415,7 @@ export class InvoiceList {
 
   cardClass(d: DocumentItem) {
     return this.isFromOrder(d)
-      ? 'border-orange-500/40 border-l-4 border-l-orange-500 bg-orange-500/10 hover:bg-orange-500/15'
+      ? 'border-orange-500/40 bg-orange-500/10 hover:bg-orange-500/15'
       : 'border-border/80 bg-surface/80 hover:border-primary/40 hover:bg-surface';
   }
 }
