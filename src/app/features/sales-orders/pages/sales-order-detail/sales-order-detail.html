@@ -19,10 +19,57 @@
         </span>
       </div>
 
-      <div>
-        <p class="text-sm text-body">Saldo pendiente</p>
-        <p class="text-4xl font-bold text-heading">{{ o.balance | currency: 'USD' }}</p>
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p class="text-sm text-body">Saldo pendiente</p>
+          <p class="text-4xl font-bold text-heading">{{ o.balance | currency: 'USD' }}</p>
+        </div>
+
+        @if (o.stage === 'LISTO_PARA_FACTURAR') {
+          <div class="flex flex-wrap items-center justify-end gap-3">
+            @if (emissionPoints().length > 1) {
+              <select aria-label="Punto de emisión" class="input-field"
+                (change)="emissionPointId.set($any($event.target).value)">
+                @for (p of emissionPoints(); track p.id) {
+                  <option [value]="p.id" [selected]="p.id === emissionPointId()">{{ p.code }} · {{ p.name }}</option>
+                }
+              </select>
+            }
+            @if (confirming()) {
+              <span class="text-sm text-body">
+                ¿Emitir el comprobante por {{ o.total | currency: 'USD' }}?
+              </span>
+              <button type="button" (click)="confirming.set(false)" [disabled]="invoicing()"
+                class="text-sm font-semibold text-text hover:underline">Cancelar</button>
+              <button type="button" (click)="invoice()" [disabled]="invoicing()" class="btn-primary">
+                {{ invoicing() ? 'Emitiendo...' : 'Sí, emitir' }}
+              </button>
+            } @else {
+              <button type="button" (click)="confirming.set(true)" class="btn-primary"
+                [disabled]="!buyer() || finalConsumerExceeded()">
+                Emitir comprobante
+              </button>
+            }
+          </div>
+        }
       </div>
+
+      @if (o.stage === 'LISTO_PARA_FACTURAR') {
+        <!-- Solo aparece si no se pudo cargar el cliente del pedido -->
+        @if (!buyer() && !loadingBuyer()) {
+          <p class="text-sm text-body">No se cargaron los datos del cliente. Búscalo para facturar.</p>
+          <input #q type="search" autocomplete="off" aria-label="Buscar cliente" class="input-field w-full"
+            placeholder="Cédula, RUC o nombre" (input)="searchBuyer(q.value)" />
+          @for (r of buyerResults(); track r.idNumber + r.name) {
+            <button type="button" (click)="selectBuyer(r)" class="block w-full px-3 py-2 text-left text-sm hover:bg-surface-hover">
+              {{ r.name }} · {{ r.idNumber }}
+            </button>
+          }
+        }
+        @if (finalConsumerExceeded()) {
+          <p class="text-sm text-red-700 dark:text-red-300">Consumidor final no puede superar $50.</p>
+        }
+      }
     </div>
 
     <div class="surface-card p-5">
@@ -32,14 +79,12 @@
           <li class="flex items-start justify-between gap-3 py-3 text-sm">
             <div>
               <p class="font-medium text-heading">{{ l.description }}</p>
-              <p class="text-xs text-primary">
-                @if (l.productId) {
-                  <p class="text-xs text-primary">
-                    SKU {{ l.productSku }}
-                    @if (l.lotCodes) { , lote {{ l.lotCodes }} }
-                  </p>
-                }
-              </p>
+              @if (l.productId) {
+                <p class="text-xs text-primary">
+                  SKU {{ l.productSku }}
+                  @if (l.lotCodes) { , lote {{ l.lotCodes }} }
+                </p>
+              }
               <p class="text-xs text-body">Cantidad: {{ l.quantity }}</p>
             </div>
             <span class="font-semibold text-text">{{ l.finalTotal ?? l.unitPrice * l.quantity | currency: 'USD' }}</span>
@@ -89,83 +134,12 @@
       </form>
     }
 
-    @if (o.stage === 'LISTO_PARA_FACTURAR') {
-      <div class="surface-card space-y-3 p-5">
-        <div class="flex items-center justify-between">
-          <h2 class="font-semibold text-heading">Facturar</h2>
-          @if (!buyer()) {
-            <button type="button" (click)="useFinalConsumer()" class="text-sm font-semibold text-primary hover:underline">
-              Consumidor final
-            </button>
-          }
-        </div>
-
-        @if (buyer(); as b) {
-          <div class="flex items-start justify-between gap-3 rounded-xl border border-border p-3 text-sm">
-            <div>
-              <p class="font-semibold text-heading">{{ b.name || 'Sin nombre' }}</p>
-              <p class="text-body">{{ b.idNumber || 'Sin identificación' }}</p>
-              @if (b.email) { <p class="text-xs text-text-subtle">{{ b.email }}</p> }
-            </div>
-            <button type="button" (click)="clearBuyer()" [disabled]="invoicing()"
-              class="font-semibold text-primary hover:underline">Cambiar</button>
-          </div>
-        } @else {
-          <div class="flex gap-2">
-            <input #q type="search" autocomplete="off" aria-label="Buscar cliente" class="input-field min-w-0 flex-1"
-              placeholder="Buscar cliente por cédula, RUC o nombre" (input)="searchBuyer(q.value)" />
-            <button type="button" (click)="newBuyer()" class="btn-primary shrink-0">+ Nuevo</button>
-          </div>
-          @if (buyerResults().length) {
-            <ul class="max-h-64 divide-y divide-border overflow-y-auto rounded-xl border border-border">
-              @for (r of buyerResults(); track r.idNumber + r.name) {
-                <li>
-                  <button type="button" (click)="selectBuyer(r)" class="flex w-full flex-col px-3 py-2 text-left hover:bg-surface-hover">
-                    <span class="text-sm font-semibold text-text">{{ r.name || 'Sin nombre' }}</span>
-                    <span class="text-xs text-body">{{ r.idNumber }}</span>
-                  </button>
-                </li>
-              }
-            </ul>
-          }
-        }
-
-        @if (emissionPoints().length > 1) {
-          <label class="block text-sm text-body">Punto de emisión
-            <select class="input-field w-full" (change)="emissionPointId.set($any($event.target).value)">
-              @for (p of emissionPoints(); track p.id) {
-                <option [value]="p.id" [selected]="p.id === emissionPointId()">{{ p.code }} · {{ p.name }}</option>
-              }
-            </select>
-          </label>
-        }
-
-        @if (finalConsumerExceeded()) {
-          <p class="text-sm text-red-700 dark:text-red-300">
-            Consumidor final no puede superar $50. Elige un cliente con sus datos.
-          </p>
-        }
-
-        <div class="flex flex-wrap items-center justify-end gap-3">
-          @if (confirming()) {
-            <span class="text-sm text-body">¿Emitir la factura por {{ o.total | currency: 'USD' }}?</span>
-            <button type="button" (click)="confirming.set(false)" [disabled]="invoicing()"
-              class="text-sm font-semibold text-text hover:underline">Cancelar</button>
-            <button type="button" (click)="invoice()" [disabled]="invoicing()" class="btn-primary">
-              {{ invoicing() ? 'Emitiendo...' : 'Sí, emitir' }}
-            </button>
-          } @else {
-            <button type="button" (click)="confirming.set(true)" class="btn-primary"
-              [disabled]="!buyer() || finalConsumerExceeded()">Facturar</button>
-          }
-        </div>
-      </div>
-    }
-
     @if (o.status === 'INVOICED') {
-      <div class="surface-card flex items-center justify-between p-5 text-sm">
-        <span class="font-semibold text-heading">Pedido facturado</span>
-        <a routerLink="/facturas" class="font-semibold text-primary hover:underline">Ver facturas</a>
+      <div class="surface-card flex flex-wrap items-center justify-between gap-3 p-5 text-sm">
+        <span class="font-semibold text-heading">Pedido emitido</span>
+        <div class="flex flex-wrap gap-4">
+          <a routerLink="/facturas" class="font-semibold text-primary hover:underline">Ver venta</a>
+        </div>
       </div>
     }
 

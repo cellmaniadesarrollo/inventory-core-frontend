@@ -35,6 +35,8 @@ export class SalesOrderForm {
   private readonly orderRequestId = crypto.randomUUID();
   private readonly paymentRequestId = crypto.randomUUID();
   private readonly term$ = new Subject<string>();
+  /** Evita que limpiar los selectores borre los datos de la línea */
+  private clearingPicker = false;
 
   readonly client = signal<BillingClient | null>(null);
   readonly results = signal<BillingClient[]>([]);
@@ -75,8 +77,21 @@ export class SalesOrderForm {
     });
 
     this.typeControl.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
-      const description = this.lines.at(this.activeLine()).controls.description;
-      if (!description.value.trim()) description.setValue(this.typeName());
+      if (this.clearingPicker) return;
+      const line = this.lines.at(this.activeLine()).controls;
+      line.partType.setValue(this.typeName());
+      if (!line.description.value.trim()) line.description.setValue(this.typeName());
+    });
+
+    this.brandControl.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
+      if (this.clearingPicker) return;
+      // Al cambiar de marca, el modelo anterior deja de valer
+      this.lines.at(this.activeLine()).patchValue({
+        brandId: this.brandControl.value ? Number(this.brandControl.value) : null,
+        brandName: this.brandName(),
+        modelId: null,
+        modelName: '',
+      });
     });
 
     this.term$
@@ -125,6 +140,11 @@ export class SalesOrderForm {
       description: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(300)]],
       quantity: [1, [Validators.required, Validators.min(1), Validators.pattern(/^\d+$/)]],
       unitPrice: [0, [Validators.required, Validators.min(0.01)]],
+      brandId: this.fb.control<number | null>(null),
+      brandName: [''],
+      modelId: this.fb.control<number | null>(null),
+      modelName: [''],
+      partType: [''],
     });
   }
 
@@ -141,18 +161,32 @@ export class SalesOrderForm {
   }
 
   private clearPicker() {
+    this.clearingPicker = true;
     this.typeControl.setValue(null);
     this.brandControl.setValue(null);
+    this.clearingPicker = false;
   }
 
   private typeName() {
     return this.types().find((t) => t.id === this.typeControl.value)?.name ?? '';
   }
 
+  private brandName() {
+    return this.brands().find((b) => b.id === Number(this.brandControl.value))?.name ?? '';
+  }
+
   useModel(m: ProductModel) {
-    const brand = this.brands().find((b) => b.id === Number(this.brandControl.value))?.name ?? '';
+    const brand = this.brandName();
     const text = [this.typeName(), brand, m.name].filter(Boolean).join(' ');
-    this.lines.at(this.activeLine()).controls.description.setValue(text);
+    const line = this.lines.at(this.activeLine());
+    line.patchValue({
+      description: text,
+      brandId: Number(this.brandControl.value),
+      brandName: brand,
+      modelId: Number(m.id),
+      modelName: m.name,
+    });
+    if (this.typeName()) line.controls.partType.setValue(this.typeName());
   }
 
   search(term: string) {
@@ -216,6 +250,11 @@ export class SalesOrderForm {
           description: l.description.trim(),
           quantity: Number(l.quantity),
           unitPrice: round2(Number(l.unitPrice)),
+          brandId: l.brandId || undefined,
+          brandName: l.brandName || undefined,
+          modelId: l.modelId || undefined,
+          modelName: l.modelName || undefined,
+          partType: l.partType || undefined,
         })),
       })
       .subscribe({

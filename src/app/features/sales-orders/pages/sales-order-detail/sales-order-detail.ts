@@ -4,12 +4,10 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Dialog } from '@angular/cdk/dialog';
-import { Subject, catchError, debounceTime, distinctUntilChanged, map, of, switchMap } from 'rxjs';
+import { Subject, catchError, debounceTime, distinctUntilChanged, forkJoin, map, of, switchMap } from 'rxjs';
 import { AuthService } from '../../../../core/services/auth.service';
-import { ClientBillingDialog } from '../../../clients/components/client-billing-dialog/client-billing-dialog';
 import { ClientsService } from '../../../clients/services/clients.service';
-import { BillingClient, BillingDialogResult } from '../../../clients/types/clients.types';
+import { BillingClient } from '../../../clients/types/clients.types';
 import { EmissionPointService } from '../../../signature/services/emission-point.service';
 import { EmissionPoint } from '../../../signature/types/emission-point.type';
 import { ImageUpload } from '../../../../shared/components/image-upload/image-upload';
@@ -60,12 +58,12 @@ export class SalesOrderDetail {
 
   // ---------- Facturación ----------
   private readonly clients = inject(ClientsService);
-  private readonly dialog = inject(Dialog);
   private readonly emissionApi = inject(EmissionPointService);
   private readonly branchId = (inject(AuthService).user() as any)?.branchId as string | undefined;
   private readonly buyerTerm$ = new Subject<string>();
 
   readonly buyer = signal<Buyer | null>(null);
+  readonly loadingBuyer = signal(true);
   readonly buyerResults = signal<Buyer[]>([]);
   readonly emissionPoints = signal<EmissionPoint[]>([]);
   readonly emissionPointId = signal('');
@@ -80,7 +78,10 @@ export class SalesOrderDetail {
 
   constructor() {
     this.service.findOne(this.id).subscribe({
-      next: (o) => this.order.set(o),
+      next: (o) => {
+        this.order.set(o);
+        this.loadOrderBuyer(o);
+      },
       error: (e) => this.error.set(e.error?.message ?? 'No se pudo cargar el pedido'),
     });
     this.invoices.paymentMethods().subscribe({
@@ -92,6 +93,7 @@ export class SalesOrderDetail {
       this.form.controls.reference.setValue('');
     });
 
+    // Búsqueda manual: solo se usa si no se pudo cargar el cliente del pedido
     this.buyerTerm$
       .pipe(
         map((t) => t.trim()),
@@ -115,6 +117,21 @@ export class SalesOrderDetail {
         error: () => this.emissionPoints.set([]),
       });
     }
+  }
+
+  /** Deja como comprador al cliente con el que se hizo el pedido. */
+  private loadOrderBuyer(o: { customerId: string; customerName: string }) {
+    const terms = [...new Set([o.customerName, ...o.customerName.split(/\s+/)])].filter((t) => t.length >= 2);
+
+    forkJoin(
+      terms.map((t) => this.clients.searchByText(t).pipe(catchError(() => of(null)))),
+    ).subscribe({
+      next: (results) => {
+        const client = results.flatMap((r) => r?.items ?? []).find((c) => c.id === o.customerId);
+        if (client) this.buyer.set(toBuyer(client));
+      },
+      complete: () => this.loadingBuyer.set(false),
+    });
   }
 
   methodName(code: string) {
@@ -166,23 +183,6 @@ export class SalesOrderDetail {
     this.confirming.set(false);
   }
 
-  clearBuyer() {
-    this.buyer.set(null);
-    this.confirming.set(false);
-  }
-
-  useFinalConsumer() {
-    this.selectBuyer({
-      idTypeCode: '07', idNumber: '9999999999999', name: 'CONSUMIDOR FINAL', address: '', email: '',
-    });
-  }
-
-  newBuyer() {
-    this.dialog.open<BillingDialogResult>(ClientBillingDialog, {}).closed.subscribe((res) => {
-      if (res?.client) this.selectBuyer(toBuyer(res.client));
-    });
-  }
-
   /** Consumidor final: máximo $50 (el servidor también lo valida). */
   finalConsumerExceeded() {
     return this.buyer()?.idTypeCode === '07' && Number(this.order()?.total) > 50;
@@ -216,7 +216,7 @@ export class SalesOrderDetail {
         },
         error: (e) => {
           const msg = e.error?.message;
-          this.error.set((Array.isArray(msg) ? msg.join(', ') : msg) ?? 'No se pudo facturar');
+          this.error.set((Array.isArray(msg) ? msg.join(', ') : msg) ?? 'No se pudo emitir el comprobante');
           this.invoicing.set(false);
           this.confirming.set(false);
         },
