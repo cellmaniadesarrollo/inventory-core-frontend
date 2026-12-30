@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { environment } from '../../../../environments/environment';
 import { AddOrderPaymentPayload, CreateSalesOrderPayload } from '../types/sales-order.types';
 
@@ -7,6 +7,14 @@ import { AddOrderPaymentPayload, CreateSalesOrderPayload } from '../types/sales-
 export class SalesOrdersService {
   private readonly http = inject(HttpClient);
   private readonly url = `${environment.apiUrl}/sales-orders`;
+
+  /** Sucursal donde imprime esta PC (001 o 002). */
+  readonly establishment = signal(localStorage.getItem('printEstablishment') ?? '');
+
+  setEstablishment(code: string) {
+    this.establishment.set(code);
+    localStorage.setItem('printEstablishment', code);
+  }
 
   list() {
     return this.http.get<{ items: any[] }>(this.url);
@@ -32,12 +40,16 @@ export class SalesOrdersService {
       productId: p.id, productSku: p.sku, productName: p.name, lotId,
     });
   }
-  
+
   invoice(id: string, dto: {
     branchId: string; emissionPointId?: string;
     buyerIdTypeCode: string; buyerIdNumber: string; buyerName: string;
     buyerAddress?: string; buyerEmail?: string;
   }) {
     return this.http.post<any>(`${this.url}/${id}/invoice`, dto);
+  }
+
+  print(id: string, body: { type: 'PEDIDO' | 'ABONO'; paymentId?: string; copy?: boolean }) {
+    return this.http.post<{ queued: boolean }>(`${this.url}/${id}/print`, body);
   }
 }

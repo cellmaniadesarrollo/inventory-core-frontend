@@ -1,5 +1,7 @@
 <section class="mx-auto max-w-3xl space-y-4">
-  <a routerLink="/pedidos" class="text-sm font-semibold text-primary hover:underline">Volver a pedidos</a>
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <a routerLink="/pedidos" class="text-sm font-semibold text-primary hover:underline">Volver a pedidos</a>
+  </div>
 
   @if (error()) {
     <p role="alert" class="rounded-xl border border-red-300/60 bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300">
@@ -13,6 +15,17 @@
         <div>
           <h1 class="text-xl font-semibold text-heading">{{ o.customerName }}</h1>
           <p class="text-sm text-body">Pedido {{ o.number }}, {{ o.createdAt | date: 'dd/MM/yyyy HH:mm' }}</p>
+          <button type="button" (click)="printTicket('PEDIDO', undefined, true)"
+            aria-label="Imprimir pedido" title="Imprimir pedido"
+            class="mt-1 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border text-primary hover:bg-surface-hover">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+              stroke-linejoin="round" class="h-5 w-5" aria-hidden="true">
+              <path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6z" />
+            </svg>
+          </button>
+          @if (printMsg()) {
+            <p role="status" class="text-xs text-body">{{ printMsg() }}</p>
+          }
         </div>
         <span class="rounded-full border border-border px-3 py-1 text-xs font-semibold text-heading">
           {{ stageLabel(o.stage) }}
@@ -146,7 +159,7 @@
     <div class="surface-card p-5">
       <h2 class="mb-2 font-semibold text-heading">Historial de abonos</h2>
       <ul class="divide-y divide-border">
-        @for (p of o.payments; track p.id) {
+        @for (p of o.payments; track p.id; let i = $index) {
           <li class="flex items-center gap-3 py-3 text-sm" [class.opacity-50]="p.voidedAt">
             @if (p.proofUrl) {
               <button type="button" (click)="openProof(p.proofUrl)" aria-label="Ver comprobante"
@@ -159,13 +172,23 @@
               </button>
             }
             <div class="min-w-0 flex-1">
-              <p class="font-medium text-heading">{{ methodName(p.method) }} {{ p.voidedAt ? '(anulado)' : '' }}</p>
+              <p class="font-medium text-heading">Pago {{ i + 1 }} · {{ methodName(p.method) }} {{ p.voidedAt ? '(anulado)' : '' }}</p>
               <p class="text-xs text-body">{{ p.paidAt | date: 'dd/MM/yyyy HH:mm' }} {{ p.collectedByName }}</p>
               @if (p.reference) {
                 <p class="text-xs text-text-subtle">Ref. {{ p.reference }}</p>
               }
             </div>
             <span class="font-semibold text-text" [class.line-through]="p.voidedAt">{{ p.amount | currency: 'USD' }}</span>
+            @if (!p.voidedAt) {
+              <button type="button" (click)="printTicket('ABONO', p.id, true)"
+                aria-label="Imprimir abono" title="Imprimir abono"
+                class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border text-primary hover:bg-surface-hover">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                  stroke-linejoin="round" class="h-4 w-4" aria-hidden="true">
+                  <path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6z" />
+                </svg>
+              </button>
+            }
           </li>
         } @empty {
           <li class="py-3 text-sm text-body">Sin abonos todavía.</li>

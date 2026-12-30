@@ -19,7 +19,7 @@ const round2 = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
 
 @Component({
   selector: 'app-sales-order-form',
-    imports: [ReactiveFormsModule, RouterLink, SearchSelect, ImageUpload],
+  imports: [ReactiveFormsModule, RouterLink, SearchSelect, ImageUpload],
   templateUrl: './sales-order-form.html',
   styleUrl: './sales-order-form.css',
 })
@@ -260,7 +260,7 @@ export class SalesOrderForm {
       .subscribe({
         next: (res) => {
           const id = res?.id;
-          if (Number(v.deposit) <= 0) return this.done();
+          if (Number(v.deposit) <= 0) return this.done(id);
           if (!id) return this.fail('El pedido se creó, pero no llegó su id. No se registró el abono.');
           this.orderId.set(id);
           this.lines.disable();
@@ -273,7 +273,7 @@ export class SalesOrderForm {
 
   private pay(id: string) {
     const v = this.form.getRawValue();
-    if (Number(v.deposit) <= 0) return this.done();
+    if (Number(v.deposit) <= 0) return this.done(id);
 
     this.orders
       .addPayment(id, {
@@ -283,14 +283,24 @@ export class SalesOrderForm {
         reference: v.method === '20' ? v.reference.trim() : undefined,
       }, v.method === '20' ? this.voucher()[0] : undefined)
       .subscribe({
-        next: () => this.done(),
+        next: () => this.done(id),
         error: (e) =>
           this.fail(`El pedido se creó, pero el abono falló: ${e.error?.message ?? 'error'}`),
       });
   }
 
-  private done() {
-    this.router.navigate(['/pedidos']);
+  /** Imprime el ticket del pedido (con el abono inicial, si hubo) y vuelve a la lista. */
+  private done(id?: string) {
+    const leave = () => this.router.navigate(['/pedidos']);
+    if (!id) return void leave();
+
+    this.orders.print(id, { type: 'PEDIDO' }).subscribe({
+      next: leave,
+      error: () => {
+        alert('El pedido se guardó, pero no se pudo imprimir. Reimprímelo desde el detalle.');
+        leave();
+      },
+    });
   }
 
   private fail(message: string | string[]) {

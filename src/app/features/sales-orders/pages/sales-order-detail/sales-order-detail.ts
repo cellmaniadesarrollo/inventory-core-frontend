@@ -41,7 +41,7 @@ function toBuyer(c: BillingClient): Buyer {
   host: { '(document:keydown.escape)': 'preview.set(null)' },
 })
 export class SalesOrderDetail {
-  private readonly service = inject(SalesOrdersService);
+  readonly service = inject(SalesOrdersService);
   private readonly invoices = inject(InvoicesService);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly fb = inject(NonNullableFormBuilder);
@@ -53,6 +53,7 @@ export class SalesOrderDetail {
   readonly methods = signal<PaymentMethodOption[]>([]);
   readonly saving = signal(false);
   readonly error = signal('');
+  readonly printMsg = signal('');
   readonly voucher = signal<File[]>([]);
   readonly preview = signal<{ url: string; pdf: SafeResourceUrl | null } | null>(null);
 
@@ -188,6 +189,16 @@ export class SalesOrderDetail {
     return this.buyer()?.idTypeCode === '07' && Number(this.order()?.total) > 50;
   }
 
+  printTicket(type: 'PEDIDO' | 'ABONO', paymentId?: string, copy = false) {
+    this.printMsg.set('');
+
+    this.error.set('');
+    this.service.print(this.id, { type, paymentId, copy }).subscribe({
+      next: () => this.printMsg.set('Enviado a la impresora.'),
+      error: (e) => this.error.set(e.error?.message ?? 'No se pudo imprimir'),
+    });
+  }
+
   invoice() {
     const b = this.buyer();
     if (this.invoicing() || !b || this.finalConsumerExceeded()) return;
@@ -236,6 +247,7 @@ export class SalesOrderDetail {
     }
 
     this.error.set('');
+    this.printMsg.set('');
     this.saving.set(true);
     this.service
       .addPayment(
@@ -251,10 +263,12 @@ export class SalesOrderDetail {
       .subscribe({
         next: (o) => {
           this.order.set(o);
+          const saved = o.payments.find((p: any) => p.clientRequestId === this.requestId);
           this.requestId = crypto.randomUUID();
           this.form.reset();
           this.voucher.set([]);
           this.saving.set(false);
+          if (saved) this.printTicket('ABONO', saved.id);
         },
         error: (e) => {
           this.error.set(e.error?.message ?? 'No se pudo registrar el abono');
