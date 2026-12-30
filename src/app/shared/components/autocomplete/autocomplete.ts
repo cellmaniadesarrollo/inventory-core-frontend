@@ -1,4 +1,4 @@
-import { Component, effect, input, model, output, signal } from '@angular/core';
+import { Component, effect, input, model, output, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Observable, catchError, debounceTime, of, switchMap, tap } from 'rxjs';
@@ -24,6 +24,8 @@ export class Autocomplete<T extends { id: string | number }> {
   readonly chips = input<((item: T) => string[]) | null>(null);
   /** Si es true, al elegir un resultado se emite `picked` y el input se limpia (para ir agregando varios) */
   readonly clearOnSelect = input(false);
+  /** Texto ya escrito al abrir (ej. "#") */
+  readonly initialTerm = input('');
   readonly picked = output<T>();
 
   readonly value = model<T | null>(null);
@@ -56,11 +58,22 @@ export class Autocomplete<T extends { id: string | number }> {
       const v = this.value();
       if (v) this.text.setValue(this.label()(v), { emitEvent: false });
     });
+
+    effect(() => {
+      const t = this.initialTerm();
+      if (t && !untracked(this.value)) this.text.setValue(t, { emitEvent: false });
+    });
   }
 
-  onFocus() {
+  onFocus(e: FocusEvent) {
     this.open.set(true);
-    if (!this.value()) this.text.setValue(this.text.value); // fuerza la búsqueda inicial
+    if (!this.value()) this.text.setValue(this.text.value);
+
+    // Deja el cursor después del "#"
+    const el = e.target as HTMLInputElement;
+    if (this.initialTerm() && el.value === this.initialTerm()) {
+      requestAnimationFrame(() => el.setSelectionRange(el.value.length, el.value.length));
+    }
   }
 
   onInput() {
@@ -82,7 +95,7 @@ export class Autocomplete<T extends { id: string | number }> {
 
   clear() {
     this.value.set(null);
-    this.text.setValue('', { emitEvent: false });
+    this.text.setValue(this.initialTerm(), { emitEvent: false });
   }
 
   create() {
