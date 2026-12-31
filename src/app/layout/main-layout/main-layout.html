@@ -8,7 +8,7 @@
           <button
             type="button"
             (click)="onGroupClick(item, compact)"
-            class="nav-item w-full cursor-pointer"
+            class="nav-item relative w-full cursor-pointer"
             [class.nav-item-active]="isGroupActive(item) && compact"
             [class.justify-center]="compact"
             [class.px-0]="compact"
@@ -27,6 +27,17 @@
               >
                 <path stroke-linecap="round" stroke-linejoin="round" [attr.d]="icons.chevron" />
               </svg>
+            }
+            @if (item.badge && pendingCount() > 0) {
+              <span
+                class="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-red-500 px-1.5 text-[11px] font-bold leading-none tabular-nums text-white"
+                [class.absolute]="compact"
+                [class.right-1]="compact"
+                [class.top-0]="compact"
+                [attr.aria-label]="pendingCount() + ' proveedores con pagos pendientes'"
+              >
+                {{ pendingLabel() }}
+              </span>
             }
           </button>
 
@@ -52,6 +63,11 @@
                         </svg>
                       }
                       <span class="truncate">{{ child.label }}</span>
+                      @if (child.badge && pendingCount() > 0) {
+                        <span class="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 text-[11px] font-bold leading-none tabular-nums text-white">
+                          {{ pendingLabel() }}
+                        </span>
+                      }
                     </a>
                   }
                 </div>
