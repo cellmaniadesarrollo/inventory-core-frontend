@@ -109,7 +109,7 @@ export class StockVoucherFormDialog {
     const t = term.trim();
     const query = t === '#' ? '' : /^\d+$/.test(t) ? `#${t}` : t;
 
-    return this.api.searchOrders(query).pipe(
+    return this.api.searchOrders(query, this.reasonId.value).pipe(
       catchError(err => {
         this.orderSearchError.set(this.message(err, 'No se pudo buscar la orden'));
         return of([]);

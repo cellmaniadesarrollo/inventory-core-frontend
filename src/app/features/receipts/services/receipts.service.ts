@@ -117,4 +117,5 @@ export class ReceiptsService {
     removeLinePhoto(id: string, lineId: string, attachmentId: string) {
         return this.http.delete<Receipt>(`${this.base}/${id}/lines/${lineId}/photos/${attachmentId}`);
     }
+
 }
