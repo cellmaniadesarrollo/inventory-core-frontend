@@ -1,0 +1,11 @@
+.page {
+  padding: 1.5rem;
+}
+
+.error {
+  color: #dc2626;
+}
+
+pre {
+  overflow-x: auto;
+}

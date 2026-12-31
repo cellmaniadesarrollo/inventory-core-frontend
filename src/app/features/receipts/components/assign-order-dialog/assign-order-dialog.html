@@ -1,0 +1,35 @@
+<div class="surface-card max-h-[90dvh] space-y-4 overflow-y-auto p-5">
+  <div class="flex items-center justify-between">
+    <h2 class="text-lg font-bold text-heading">Asignar ingreso #{{ code }} a pedidos</h2>
+    <button type="button" (click)="close()" class="text-sm text-body">Cerrar</button>
+  </div>
+
+  @if (loading()) {
+    <p class="text-sm text-body">Cargando...</p>
+  } @else {
+    @for (p of pending(); track p.lineId) {
+      <label class="block text-sm text-heading">
+        {{ p.quantity }} x {{ p.description }}
+        <span class="text-body">(pedido {{ p.number }}, {{ p.customerName }})</span>
+        <select class="input-field mt-1 text-sm" (change)="choose(p.lineId, $any($event.target).value)">
+          <option value="">No asignar</option>
+          @for (x of lots(); track x.lotId) {
+            <option [value]="x.lotId">{{ x.name }} ({{ x.sku }}) · Lote {{ x.lotCode }} · {{ x.available }} disp.</option>
+          }
+        </select>
+      </label>
+    } @empty {
+      <p class="text-sm text-body">No hay pedidos pendientes de vincular.</p>
+    }
+  }
+
+  @if (error()) {
+    <p role="alert" class="text-sm text-red-600">{{ error() }}</p>
+  }
+
+  @if (pending().length) {
+    <button type="button" (click)="save()" [disabled]="saving()" class="btn-primary w-full">
+      {{ saving() ? 'Asignando...' : 'Asignar' }}
+    </button>
+  }
+</div>
