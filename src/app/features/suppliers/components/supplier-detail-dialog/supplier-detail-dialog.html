@@ -68,7 +68,20 @@
     } @else {
     @let d = detail()!;
 
-    <div class="flex-1 space-y-3 overflow-y-auto px-6 py-4">
+<!-- ===== Pestañas ===== -->
+    <div class="shrink-0 px-6 pt-3">
+        <div class="inline-flex gap-1 rounded-xl bg-surface-hover/70 p-1">
+            @for (t of [{ v: 'info', l: 'Información' }, { v: 'history', l: 'Historial' }]; track t.v) {
+            <button type="button" (click)="showTab($any(t.v))" [attr.aria-pressed]="tab() === t.v"
+                class="cursor-pointer rounded-lg px-3.5 py-1.5 text-sm font-semibold transition-all"
+                [class]="tab() === t.v ? 'bg-surface text-primary shadow-sm ring-1 ring-border/60' : 'text-body hover:text-heading'">
+                {{ t.l }}
+            </button>
+            }
+        </div>
+    </div>
+
+    <div class="flex-1 space-y-3 overflow-y-auto px-6 py-4" [class.hidden]="tab() !== 'info'">
         @if (notice()) {
         <div class="flex items-center gap-2 rounded-xl border border-emerald-300/60 bg-emerald-500/10 px-4 py-2.5 text-sm text-emerald-700 shadow-sm dark:text-emerald-400" role="status">
             <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
@@ -204,6 +217,12 @@
             }
         </div>
     </div>
+
+    @if (historyOpened()) {
+    <div class="flex-1 overflow-y-auto px-6 py-4" [class.hidden]="tab() !== 'history'">
+        <app-supplier-receipts [supplierId]="d.id" />
+    </div>
+    }
 
     <!-- ===== Pie ===== -->
     <div class="flex shrink-0 items-center justify-between gap-3 border-t border-border bg-surface px-6 py-3">

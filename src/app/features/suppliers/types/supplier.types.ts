@@ -1,3 +1,10 @@
+
+import type { ReceiptListItem } from '../../receipts/types/receipt.types';
+
+export type SupplierReceiptItem = Pick<ReceiptListItem,
+    'id' | 'code' | 'status' | 'issueDate' | 'documentNumber' | 'documentType' | 'total' |
+    'paymentStatus' | 'paidTotal' | 'balance' | 'documents' | 'products' | 'createdBy'>;
+
 export type IdentificationType = 'RUC' | 'CEDULA' | 'PASSPORT' | 'FOREIGN_ID';
 
 export interface IdentificationTypeOption {
@@ -106,4 +113,61 @@ export interface SupplierFormDialogData {
     draft?: SupplierDraft;
     /** Si viene, se omite el GET /suppliers/new-data */
     formData?: SupplierNewDataResponse;
+}
+
+
+// ═════════ 1. Agregar al final de features/suppliers/types/supplier.types.ts ═════════
+
+export interface PaymentSupplier {
+    id: string;
+    code: number;
+    businessName: string;
+    identificationNumber: string;
+}
+
+export interface SupplierPendingItem {
+    type: 'PENDING';
+    id: string;
+    supplier: PaymentSupplier;
+    balance: string;
+    receiptCount: number;
+    oldestIssueDate: string;
+}
+
+export interface SupplierPaymentItem {
+    type: 'PAYMENT';
+    id: string;
+    supplier: PaymentSupplier;
+    amount: string;
+    paidAt: string;
+    method: { value: string; label: string };
+    reference: string | null;
+    note: string | null;
+    receipt: { id: string; code: number; documentNumber: string | null };
+    proof: { name: string; mime: string } | null;
+    voided: { at: string; reason: string | null } | null;
+    createdById: string;
+}
+
+export interface SupplierPaymentsResponse {
+    items: (SupplierPendingItem | SupplierPaymentItem)[];
+    summary: { paidTotal: string; pendingTotal: string | null };
+    meta: PaginationMeta;
+}
+
+export interface SupplierPaymentFilters {
+    suppliers: { value: string; label: string }[];
+    methods: { value: string; label: string }[];
+    statuses: { value: 'ACTIVE' | 'VOIDED' | 'ALL'; label: string }[];
+}
+
+export interface ListSupplierPaymentsQuery {
+    page: number;
+    limit: number;
+    search: string;
+    supplierId: string;
+    method: string;
+    status: 'ACTIVE' | 'VOIDED' | 'ALL';
+    dateFrom: string;
+    dateTo: string;
 }
