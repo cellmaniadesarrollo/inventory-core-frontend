@@ -10,6 +10,7 @@ import { DateRangePicker } from '../../../../shared/components/date-range-picker
 
 import { SuppliersService } from '../../services/suppliers.service';
 import { ListSupplierPaymentsQuery, PaginationMeta, SupplierPaymentFilters, SupplierPaymentItem, SupplierPaymentsResponse, SupplierPendingItem } from '../../types/supplier.types';
+import { SupplierPendingDialog, SupplierPendingDialogData } from '../../components/supplier-pending-dialog/supplier-pending-dialog';
 
 const DEFAULT_QUERY: ListSupplierPaymentsQuery = {
   page: 1, limit: 20, search: '', supplierId: '', method: '', status: 'ACTIVE', dateFrom: '', dateTo: '',
@@ -95,6 +96,16 @@ export class SupplierPayments {
     this.search.setValue('', { emitEvent: false });
     this.dateRangeControl.setValue(null, { emitEvent: false });
     this.query.set({ ...DEFAULT_QUERY, limit: this.query().limit });
+  }
+
+  openPending(p: SupplierPendingItem) {
+    this.dialog
+      .open<void, SupplierPendingDialogData>(SupplierPendingDialog, {
+        data: { supplier: p.supplier, balance: p.balance },
+        width: '52rem', maxWidth: '95vw', autoFocus: 'dialog',
+      })
+      // Siempre recarga: dentro del modal pudieron registrarse pagos
+      .closed.subscribe(() => this.reloadTick.update(n => n + 1));
   }
 
   openReceipt(id: string) {

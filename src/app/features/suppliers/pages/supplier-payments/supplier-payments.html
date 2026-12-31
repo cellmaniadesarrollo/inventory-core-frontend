@@ -82,12 +82,10 @@
           </div>
           <div class="ml-auto flex items-center gap-3">
             <span class="font-bold tabular-nums text-amber-700 dark:text-amber-300">{{ p.balance }}</span>
-            @if (query().supplierId !== p.supplier.id) {
-            <button type="button" (click)="patch({ supplierId: p.supplier.id })"
+            <button type="button" (click)="openPending(p)"
               class="cursor-pointer rounded-lg border border-border bg-surface px-2.5 py-1 font-semibold text-primary hover:bg-surface-hover">
-              Ver sus pagos
+              Ver pendientes
             </button>
-            }
           </div>
         </li>
         }

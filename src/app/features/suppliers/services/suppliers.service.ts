@@ -34,9 +34,11 @@ export class SuppliersService {
     setStatus(id: string, status: boolean) {
         return this.http.patch<SupplierDetail>(`${this.base}/${id}/status`, { status });
     }
-    listReceipts(id: string, page: number, limit: number) {
+    listReceipts(id: string, page: number, limit: number, pendingOnly = false) {
+        let params = new HttpParams().set('page', page).set('limit', limit);
+        if (pendingOnly) params = params.set('pending', 'true');
         return this.http.get<{ items: SupplierReceiptItem[]; meta: PaginationMeta }>(
-            `${this.base}/${id}/receipts`, { params: { page, limit } });
+            `${this.base}/${id}/receipts`, { params });
     }
 
     // ═════════ 2. Dentro de la clase SuppliersService (suppliers.service.ts) ═════════
