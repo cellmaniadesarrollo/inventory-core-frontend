@@ -11,7 +11,7 @@ import {
 } from '../../types/invoice.type';
 import { RealtimeService } from '../../../../core/services/realtime.service';
 import { AuthService } from '../../../../core/services/auth.service';
-import { MANAGEMENT_GROUPS } from '../../../../core/constants/groups';
+import { CREDIT_RETURN_GROUPS, MANAGEMENT_GROUPS } from '../../../../core/constants/groups';
 import { PdfPreviewDialog } from '../../components/pdf-preview-dialog/pdf-preview-dialog';
 import { DateRangePicker } from '../../../../shared/components/date-range-picker/date-range-picker';
 import { QrScannerDialog } from '../../../../shared/components/qr-scanner-dialog/qr-scanner-dialog';
@@ -71,6 +71,7 @@ export class InvoiceList {
 
   readonly isAdmin = this.auth.isAdmin;
   readonly canManage = computed(() => this.auth.hasAnyGroup(MANAGEMENT_GROUPS));
+  readonly canCreditOrReturn = computed(() => this.auth.hasAnyGroup(CREDIT_RETURN_GROUPS));
   readonly limits = [10, 20, 50, 100];
 
   // ── Estado ──
@@ -307,8 +308,14 @@ export class InvoiceList {
   canFix(d: DocumentItem) {
     return this.isAdmin() && d.kind === 'FACTURA' && ['DEVUELTO', 'NAT'].includes(d.statusCode);
   }
-  canCredit(d: DocumentItem) { return this.isAdmin() && d.kind === 'FACTURA' && d.statusCode === 'AUT'; }
-  canReturn(d: DocumentItem) { return this.canManage() && d.kind === 'RECIBO' && d.statusCode === 'EMITIDO'; }
+  
+  canCredit(d: DocumentItem) {
+    return this.canCreditOrReturn() && d.kind === 'FACTURA' && d.statusCode === 'AUT';
+  }
+
+  canReturn(d: DocumentItem) {
+    return this.canCreditOrReturn() && d.kind === 'RECIBO' && d.statusCode === 'EMITIDO';
+  }
 
   // ── Acciones ──
   retry(d: DocumentItem) {

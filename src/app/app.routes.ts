@@ -88,6 +88,13 @@ export const routes: Routes = [
                 loadChildren: () =>
                     import('./features/stock-transfers/stock-transfers.routes').then(m => m.STOCK_TRANSFERS_ROUTES),
             },
+            {
+                path: 'pedidos',
+                canActivate: [roleGuard],
+                data: { roles: ACCESS.invoices }, // por ahora, los mismos roles de facturas
+                loadChildren: () =>
+                    import('./features/sales-orders/sales-orders.routes').then(m => m.SALES_ORDERS_ROUTES),
+            },
         ],
     },
     { path: '**', redirectTo: 'login' },

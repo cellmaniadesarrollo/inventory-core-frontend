@@ -1,10 +1,10 @@
 # AGENTS.md (shared) — Componentes y servicios compartidos
 
 > **Archivo:** `src/app/shared/AGENTS.md`
-> **Alcance:** API, uso y trampas de lo que vive en `src/app/shared/`: componentes (`autocomplete`, `image-upload`, `date-range-picker`, `image-lightbox-dialog`, `camera-dialog`, `theme-toggle`, `label-print-dialog`), el servicio `LabelsService` y los tipos de `shared/types`.
+> **Alcance:** API, uso y trampas de lo que vive en `src/app/shared/`: componentes (`autocomplete`, `image-upload`, `date-range-picker`, `image-lightbox-dialog`, `camera-dialog`, `theme-toggle`, `label-print-dialog`, `review-bell`), el servicio `LabelsService` y los tipos de `shared/types`.
 > **Se edita cuando:** cambia el código de algo en `shared/`, o se agrega algo nuevo.
 > **Reglas generales** (estilos, plantillas, zoneless, URLs firmadas, impresión): ver `/AGENTS.md`. Qué hace cada feature con ellos: ver el `AGENTS.md` de la feature.
-> **`shared` no importa nada de ninguna feature.** Quien usa un componente compartido le pasa los datos ya armados.
+> **`shared` no importa nada de ninguna feature.** Quien usa un componente compartido le pasa los datos ya armados. **Excepción actual:** `review-bell` (sección 7.1).
 
 ## 1. Mapa
 
@@ -22,7 +22,8 @@ src/app/shared/
     ├── image-upload/              # arrastrar y soltar + selector + cámara; acepta imágenes y PDF
     ├── camera-dialog/             # modal de cámara; devuelve un File JPEG
     ├── image-lightbox-dialog/     # visor con zoom, pan, pellizco, doble toque, swipe y descarga
-    └── label-print-dialog/        # LabelPrintDialog: imprime etiquetas por lote con selección y reintento
+    ├── label-print-dialog/        # LabelPrintDialog: imprime etiquetas por lote con selección y reintento
+    └── review-bell/               # campanita de solicitudes por revisar
 ```
 
 Usados por: `autocomplete` (receipts, stock-vouchers), `image-upload` (products, receipts, stock-vouchers), `date-range-picker` (receipts, stock-vouchers), `image-lightbox-dialog` (receipts, stock-vouchers), `label-print-dialog` y `LabelsService` (receipts).
@@ -172,9 +173,18 @@ this.dialog.open<void, LabelPrintDialogData>(LabelPrintDialog, {
 - Las filas se identifican por `lotId` (`track r.lotId` y el cruce con la respuesta). Dos filas con el mismo lote chocarían.
 - Si hay más de 50 filas marcadas, el modal muestra el error del límite; no divide en solicitudes de 50.
 
+### 7.1 `app-review-bell`
+
+Campanita de notificaciones para `COMPANY_ADMIN`, `ADMINS` y `CONTADOR`. Sin inputs ni salidas.
+
+**Excepción:** importa de `features/stock-vouchers` (servicio, tipos y `StockVoucherReviewDialog`). Pendiente moverla a la feature.
+
+Comportamiento y endpoints: `features/stock-vouchers/AGENTS.md`, sección 5.6.
+
 ## 8. Datos que NO están en el contexto
 
-- **Código de los componentes de `shared/` salvo `label-print-dialog`:** esta documentación se basa en el uso desde las features y en el `AGENTS.md` anterior. Al ver el código real, corregir lo que no coincida (por ejemplo, nombres exactos de inputs y salidas).
+- **Código de los componentes de `shared/` salvo `label-print-dialog` y `review-bell`:** esta documentación se basa en el uso desde las features y en el `AGENTS.md` anterior. Al ver el código real, corregir lo que no coincida.
+- **Sin documentar:** `app-print-panel`, `confirm-dialog`, `pdf-preview-dialog`, `qr-scanner-dialog`, `rich-text`, `scan-search`, `search-select`, `confirm.service.ts`, `print-jobs.service.ts` y `utils/qr-label.ts`.
 - Código de `date-range-picker`: garantía de `dateFrom <= dateTo` y estado vacío.
 - Código de `theme-toggle` y su ruta anidada.
 - Si `image-upload` valida tipo/tamaño por su cuenta o solo notifica, y qué muestra al superar `max`.
@@ -183,6 +193,7 @@ this.dialog.open<void, LabelPrintDialogData>(LabelPrintDialog, {
 
 ## 9. Pendientes
 
+- Mover `review-bell` a `features/stock-vouchers`.
 - Agregar `[initialTerm]` a `app-autocomplete`.
 - Hacer que `app-autocomplete` vacíe el input cuando el padre asigna `null`.
 - Tipar el valor de `date-range-picker` (`{ dateFrom: string; dateTo: string } | null`) y exportar el tipo.

@@ -84,6 +84,7 @@ export class MainLayout {
       roles: ACCESS.invoices,
       children: [
         { label: 'Facturas', path: '/facturas' },
+        { label: 'Pedidos de venta', path: '/pedidos' },
         { label: 'Revisión de pagos', path: '/revision-pagos', roles: ACCESS.paymentChecks },
       ],
     },
