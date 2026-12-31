@@ -1,4 +1,4 @@
-import { Component, computed, effect, HostListener, inject, signal } from '@angular/core';
+import { Component, computed, effect, HostListener, inject, signal, untracked } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { ACCESS } from '../../core/constants/groups';
@@ -9,6 +9,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { environment } from '../../../environments/environment';
 import { ReviewBell } from '../../shared/components/review-bell/review-bell';
 import { AppPrintPanel } from '../../shared/components/app-print-panel/app-print-panel';
+import { PendingPaymentsBadge } from '../../features/suppliers/services/pending-payments-badge';
 
 const COLLAPSED_KEY = 'inventario-sidebar-collapsed';
 
@@ -48,6 +49,7 @@ interface MenuChild {
   path: string;
   icon?: string;
   roles?: readonly string[];
+  badge?: boolean;
 }
 
 interface MenuItem {
@@ -56,6 +58,7 @@ interface MenuItem {
   path?: string;
   roles?: readonly string[];
   children?: MenuChild[];
+  badge?: boolean;
 }
 
 @Component({
@@ -69,6 +72,15 @@ interface MenuItem {
 export class MainLayout {
   readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  readonly pendingBadge = inject(PendingPaymentsBadge);
+  readonly pendingCount = computed<number>(() => this.pendingBadge.count());
+  readonly pendingLabel = computed<string>(() =>
+    this.pendingCount() > 99 ? '99+' : String(this.pendingCount()),
+  );
+
+  private readonly canSeePayments = computed(() =>
+    this.menu().some(i => i.children?.some(c => c.path === '/proveedores/pagos')),
+  );
 
   readonly icons = ICONS;
   readonly collapsed = signal(this.readCollapsed());
@@ -93,9 +105,10 @@ export class MainLayout {
       label: 'Proveedores',
       icon: ICONS.suppliers,
       roles: ACCESS.suppliers,
+      badge: true,
       children: [
         { label: 'Listado', path: '/proveedores', icon: ICONS.suppliers },
-        { label: 'Pagos', path: '/proveedores/pagos', icon: ICONS.banknotes },
+        { label: 'Pagos', path: '/proveedores/pagos', icon: ICONS.banknotes, badge: true },
       ],
     },
     { label: 'Ingresos', path: '/ingresos', icon: ICONS.receipts, roles: ACCESS.receipts },
@@ -150,6 +163,12 @@ export class MainLayout {
       } catch { }
     });
 
+    // Habilitar/deshabilitar polling del badge según permisos del menú
+    effect(() => {
+      const allowed = this.canSeePayments();
+      untracked(() => this.pendingBadge.setEnabled(allowed));
+    });
+
     // Sincronizar grupo activo inicial y cerrar el panel móvil al navegar
     this.syncGroups(this.router.url);
     this.router.events
@@ -158,6 +177,7 @@ export class MainLayout {
         this.mobileOpen.set(false);
         this.currentUrl.set((e as NavigationEnd).urlAfterRedirects);
         this.syncGroups((e as NavigationEnd).urlAfterRedirects);
+        this.pendingBadge.refresh();
       });
   }
 
@@ -219,6 +239,11 @@ export class MainLayout {
   @HostListener('window:resize')
   onResize() {
     if (window.innerWidth >= 1024) this.closeMobile();
+  }
+
+  @HostListener('window:focus')
+  onFocus() {
+    this.pendingBadge.refresh();
   }
 
   private readCollapsed(): boolean {

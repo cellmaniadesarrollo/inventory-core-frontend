@@ -107,4 +107,11 @@ export class SupplierPendingDialog {
     const [y, m, day] = (d ?? '').slice(0, 10).split('-');
     return `${day}/${m}/${y}`;
   }
+
+  protected readonly previewLimit = 3;
+  protected readonly expanded = signal<string | null>(null);
+
+  protected toggle(id: string): void {
+    this.expanded.update((current) => (current === id ? null : id));
+  }
 }
