@@ -3,6 +3,7 @@ import { IdentificationType, SupplierDetail, SupplierNewDataResponse, UpdateSupp
 import { DatePipe } from '@angular/common';
 import { SuppliersService } from '../../services/suppliers.service';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { SupplierReceipts } from '../supplier-receipts/supplier-receipts'; // ajusta la ruta si está en otra carpeta
 
 type EditKey = 'businessName' | 'tradeName' | 'countryId' | 'address' | 'phone' | 'email';
 type FieldKind = 'text' | 'select' | 'textarea';
@@ -49,7 +50,7 @@ const ID_LABELS: Record<IdentificationType, string> = {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 @Component({
-  imports: [DatePipe],
+  imports: [DatePipe, SupplierReceipts],
   selector: 'app-supplier-detail-dialog',
   styleUrl: './supplier-detail-dialog.css',
   templateUrl: './supplier-detail-dialog.html',
@@ -69,6 +70,10 @@ export class SupplierDetailDialog {
   readonly error = signal<string | null>(null);
   readonly notice = signal<string | null>(null);
 
+  // Pestañas
+  readonly tab = signal<'info' | 'history'>('info');
+  readonly historyOpened = signal(false);
+
   // Edición en línea
   readonly editing = signal<EditKey | null>(null);
   readonly draft = signal('');
@@ -86,6 +91,12 @@ export class SupplierDetailDialog {
 
   constructor() {
     this.reload();
+  }
+
+  // ===== Pestañas =====
+  showTab(t: 'info' | 'history') {
+    this.tab.set(t);
+    if (t === 'history') this.historyOpened.set(true);
   }
 
   // ===== Carga =====

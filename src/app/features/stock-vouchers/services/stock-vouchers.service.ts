@@ -39,12 +39,14 @@ export class StockVouchersService {
         return this.http.get<Employee[]>(`${environment.apiUrl}/employees/basic`);
     }
 
-    searchOrders(search: string) {
+    searchOrders(search: string, reasonId?: string) {
         let params = new HttpParams();
         const term = search.trim().slice(0, 100);
-        if (term) params = params.set('search', term); // vacío: se omite y devuelve las 20 más recientes
+        if (term) params = params.set('search', term);
+        if (reasonId) params = params.set('reasonId', reasonId);
         return this.http.get<OrderSearchItem[]>(`${environment.apiUrl}/inventory-orders/search`, { params });
     }
+
 
     getLots(productId: string) {
         return this.http.get<StockLot[]>(`${this.base}/products/${productId}/lots`);
@@ -74,7 +76,7 @@ export class StockVouchersService {
     pendingReviewCount() {
         return this.http
             .get<{ meta: { total: number } }>(this.base, {
-            params: { reviewStatus: 'PENDING', limit: 1 },
+                params: { reviewStatus: 'PENDING', limit: 1 },
             })
             .pipe(map((r) => r.meta.total));
     }
