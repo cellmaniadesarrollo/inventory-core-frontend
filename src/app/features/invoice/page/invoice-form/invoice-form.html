@@ -207,15 +207,24 @@
                 <input type="number" formControlName="unitPrice" step="any" aria-label="Precio sin IVA" class="input-field w-full disabled:opacity-60" />
               </div>
               <div class="col-span-2 sm:col-span-3">
-                <label class="mb-1 block text-xs font-medium text-text-subtle">Descuento</label>
-                <select formControlName="discountId" aria-label="Descuento" class="input-field w-full">
-                  <option value="">Sin descuento</option>
+                <span class="mb-1 block text-xs font-medium text-text-subtle">Descuentos</span>
+                <select #ds aria-label="Agregar descuento" class="input-field w-full" (change)="addDiscount(i, ds)">
+                  <option value="">+ Agregar descuento</option>
                   @for (d of discounts(); track d.id) {
-                    <option [value]="d.id">
-                      {{ d.name }} ({{ d.valueKind === 'PERCENT' ? d.value + '%' : '$' + d.value }})
-                    </option>
+                    <option [value]="d.id">{{ d.name }}</option>
                   }
                 </select>
+
+                @for (d of lineDiscounts(i); track $index) {
+                  <div class="mt-1 flex items-center justify-between gap-2 text-sm text-text">
+                    <span>{{ d.name }}</span>
+                    <button type="button" (click)="removeDiscount(i, $index)" class="text-xs text-red-700 hover:underline">Quitar</button>
+                  </div>
+                }
+
+                @if (lineDiscounts(i).length > 0) {
+                  <p class="mt-1 text-xs text-text-subtle">Descuento sin IVA: ${{ lineDiscount(i) }}</p>
+                }
               </div>
               <div class="sm:col-span-2">
                 <label class="mb-1 block text-xs font-medium text-text-subtle">IVA</label>

@@ -33,9 +33,9 @@
       >
         <div class="flex items-start justify-between border-b border-border px-6 py-4">
           <div>
-            <h2 class="text-lg font-bold text-heading">Tienes tareas pendientes</h2>
+            <h2 class="text-lg font-bold text-heading">Tareas pendientes</h2>
             <p class="text-sm text-body">
-              {{ pending() }} solicitud(es) de repuesto por revisar. Ábrelas para aceptar o rechazar.
+              {{ pending() }} solicitud(es) por revisar · {{ returns().length }} retorno(s) por confirmar
             </p>
           </div>
           <button type="button" (click)="close()" class="cursor-pointer text-body hover:text-heading" aria-label="Cerrar">✕</button>
@@ -67,10 +67,75 @@
             </div>
           }
 
+          <!-- Retornos por confirmar -->
+          @for (r of returns(); track r.id) {
+            <div class="border-b border-border bg-amber-500/10 px-6 py-3">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <strong class="text-sm text-heading">Orden #{{ r.order.number }}: retorno por confirmar</strong>
+                  <div class="text-xs text-body">{{ r.product.name }} · {{ r.product.sku }} · x{{ r.quantity }}</div>
+                  @if (r.reason) {
+                    <div class="text-xs text-body">Motivo: {{ r.reason }}</div>
+                  }
+                  @if (unreviewedIds().has(r.originVoucherId)) {
+                    <div class="text-xs font-medium text-amber-600">Se llevó, salida aún sin aceptar</div>
+                  }
+                  <button type="button" (click)="openDetail(r.originVoucherId)"
+                    class="cursor-pointer text-xs text-body underline hover:text-heading">Ver salida</button>
+                </div>
+
+                @if (action()?.id !== r.id) {
+                  <div class="flex gap-2">
+                    <button type="button" (click)="startAction(r.id, 'reject')" [disabled]="saving()"
+                      class="cursor-pointer rounded-lg border border-border px-3 py-1.5 text-sm font-medium text-body hover:text-heading">
+                      Rechazar
+                    </button>
+                    <button type="button" (click)="startAction(r.id, 'approve')" [disabled]="saving()" class="btn-primary">
+                      Aprobar
+                    </button>
+                  </div>
+                }
+              </div>
+
+              @if (action(); as a) {
+                @if (a.id === r.id) {
+                  <div class="mt-3 flex flex-col gap-2">
+                    @if (a.type === 'approve') {
+                      <select class="input-field" aria-label="Motivo de retorno"
+                        (change)="reasonId.set($any($event.target).value)">
+                        @for (m of returnReasons(); track m.id) {
+                          <option [value]="m.id" [selected]="m.id === reasonId()">{{ m.name }}</option>
+                        }
+                      </select>
+                    }
+                    <textarea class="input-field" rows="2" maxlength="500"
+                      [placeholder]="a.type === 'approve' ? 'Nota (opcional)' : 'Motivo del rechazo'"
+                      [value]="note()"
+                      (input)="note.set($any($event.target).value)"></textarea>
+
+                    @if (actionError()) {
+                      <p class="text-xs text-red-600">{{ actionError() }}</p>
+                    }
+
+                    <div class="flex justify-end gap-2">
+                      <button type="button" (click)="cancelAction()" [disabled]="saving()"
+                        class="cursor-pointer rounded-lg border border-border px-3 py-1.5 text-sm font-medium text-body hover:text-heading">
+                        Cancelar
+                      </button>
+                      <button type="button" (click)="confirmAction()" [disabled]="!canConfirm()" class="btn-primary">
+                        {{ saving() ? 'Enviando…' : a.type === 'approve' ? 'Confirmar retorno' : 'Confirmar rechazo' }}
+                      </button>
+                    </div>
+                  </div>
+                }
+              }
+            </div>
+          }
+
           <!-- Pendientes por revisar -->
           @if (loading() && items().length === 0) {
             <p class="p-6 text-sm text-body">Cargando…</p>
-          } @else if (items().length === 0) {
+          } @else if (items().length === 0 && returns().length === 0) {
             <p class="p-6 text-sm text-body">No hay solicitudes pendientes. ¡Todo al día!</p>
           } @else {
             @for (v of items(); track v.id) {
@@ -88,6 +153,11 @@
                 </div>
                 @if (v.customerName) {
                   <div class="truncate text-xs text-body">Cliente: {{ v.customerName }}</div>
+                }
+                @if (v.returnedQuantity) {
+                  <div class="mt-1 text-xs font-medium text-green-600">
+                    Retornaron {{ v.returnedQuantity }} de {{ v.totalQuantity }} · salida aún sin aceptar
+                  </div>
                 }
               </button>
             }

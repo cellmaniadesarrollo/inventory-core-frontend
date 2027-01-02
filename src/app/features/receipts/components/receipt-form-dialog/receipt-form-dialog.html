@@ -3,6 +3,7 @@
   <!-- Cabecera -->
   <div class="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-gradient-to-br from-primary/15 via-surface to-surface px-4 py-2">
     <h2 class="text-lg font-bold tracking-tight text-heading">Nuevo ingreso</h2>
+    @if (!createdReceipt()) {
     <button type="button" (click)="openAccessKeyLookup()"
       class="flex cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface/70 px-3 py-1.5 text-xs font-semibold text-body transition-colors hover:border-primary hover:text-primary">
       <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -10,6 +11,7 @@
       </svg>
       Importar por clave de acceso
     </button>
+    }
     <button type="button" (click)="cancel()" aria-label="Cerrar"
       class="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface/70 text-body transition-colors hover:bg-surface-hover hover:text-heading">
       <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -19,7 +21,15 @@
   </div>
 
   <!-- Cuerpo con scroll -->
-  <div class="flex-1 space-y-3 overflow-y-auto px-4 py-3">
+  <div class="flex-1 space-y-3 overflow-y-auto px-4 py-3"
+    (wheel)="$any($event.target).type === 'number' ? $any($event.target).blur() : null">
+
+    @if (createdReceipt()) {
+    <p class="rounded-xl bg-primary-soft px-3 py-1.5 text-xs text-primary" role="status">
+      Ingreso guardado. Elige qué llegó en este ingreso y presiona "Vincular y cerrar".
+    </p>
+    }
+
     @if (accessKeyData(); as ak) {
     <p class="rounded-xl bg-primary-soft px-3 py-1.5 text-xs text-primary">
       Factura {{ ak.key.documentNumber }} importada por clave de acceso.
@@ -27,7 +37,8 @@
     }
 
     <!-- 1. Datos del documento -->
-    <section class="rounded-2xl border border-border/70 bg-surface/30 p-2.5">
+    <section class="rounded-2xl border border-border/70 bg-surface/30 p-2.5"
+      [attr.inert]="createdReceipt() ? '' : null" [class.opacity-60]="createdReceipt()">
       <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
         <div class="sm:col-span-3">
           <label class="mb-1 block text-[11px] font-medium uppercase tracking-wider text-text-subtle">Proveedor</label>
@@ -77,7 +88,8 @@
     </section>
 
     <!-- 2. Productos y líneas -->
-    <section class="space-y-2">
+    <section class="space-y-2"
+      [attr.inert]="createdReceipt() ? '' : null" [class.opacity-60]="createdReceipt()">
       <div class="flex items-center justify-between">
         <h3 class="text-[11px] font-semibold uppercase tracking-wider text-text-subtle">
           Productos
@@ -376,30 +388,62 @@
     </section>
 
     @if (pendingOrders().length) {
-    <section class="space-y-2">
-      <h3 class="text-[11px] font-semibold uppercase tracking-wider text-text-subtle">Pedidos pendientes</h3>
-      @for (p of pendingOrders(); track p.lineId) {
-      <div class="grid items-center gap-2 rounded-xl border border-border/70 p-2 text-sm sm:grid-cols-2">
-        <div>
-          <p class="font-semibold text-heading">{{ p.quantity }} x {{ p.description }}</p>
-          <p class="text-xs text-body">Pedido {{ p.number }}, {{ p.customerName }}</p>
+    <details class="rounded-xl border border-border/70" [open]="!!createdReceipt()">
+      <summary class="cursor-pointer select-none px-3 py-1.5 text-xs font-semibold text-body hover:text-primary">
+        Pedidos de clientes
+        <span class="ml-1 rounded-full bg-primary-soft px-2 py-0.5 text-[10px] text-primary">{{ pendingOrders().length }}</span>
+      </summary>
+      <div class="max-h-[25dvh] divide-y divide-border/60 overflow-y-auto border-t border-border/60 px-3">
+        @for (p of pendingOrders(); track p.lineId) {
+        <div class="grid items-center gap-2 py-2 sm:grid-cols-2">
+          <p class="truncate text-xs text-body" [title]="p.description + ' · ' + p.customerName">
+            <b class="text-heading">{{ p.quantity }} x {{ p.description }}</b> · Pedido {{ p.number }}, {{ p.customerName }}
+          </p>
+          <select class="input-field py-1 text-xs" [attr.aria-label]="'Producto para el pedido ' + p.number"
+            (change)="setOrderLink(p.lineId, $any($event.target).value)">
+            <option value="" [selected]="!linkedLine(p.lineId)">No llega en este ingreso</option>
+            @for (line of productLines(); track line) {
+            <option [value]="lines.controls.indexOf(line)" [selected]="linkedLine(p.lineId) === line">
+              Línea {{ lines.controls.indexOf(line) + 1 }} · {{ line.controls.product.value!.name }} ({{ line.controls.product.value!.sku }})
+            </option>
+            }
+          </select>
         </div>
-        <select class="input-field text-sm" [attr.aria-label]="'Producto para el pedido ' + p.number"
-          (change)="setOrderLink(p.lineId, $any($event.target).value)">
-          <option value="" [selected]="!linkedLine(p.lineId)">No llega en este ingreso</option>
-          @for (line of productLines(); track line) {
-          <option [value]="lines.controls.indexOf(line)" [selected]="linkedLine(p.lineId) === line">
-            {{ line.controls.product.value!.name }} ({{ line.controls.product.value!.sku }}) · línea {{ lines.controls.indexOf(line) + 1 }}
-          </option>
-          }
-        </select>
+        }
       </div>
-      }
-    </section>
+    </details>
+    }
+
+    @if (pendingSpares().length) {
+    <details class="rounded-xl border border-border/70" [open]="!!createdReceipt()">
+      <summary class="cursor-pointer select-none px-3 py-1.5 text-xs font-semibold text-body hover:text-primary">
+        Repuestos de órdenes de reparación
+        <span class="ml-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] text-amber-700 dark:text-amber-300">{{ pendingSpares().length }}</span>
+      </summary>
+      <div class="max-h-[25dvh] divide-y divide-border/60 overflow-y-auto border-t border-border/60 px-3">
+        @for (s of pendingSpares(); track s.partRequestId) {
+        <div class="grid items-center gap-2 py-2 sm:grid-cols-2">
+          <p class="truncate text-xs text-body" [title]="s.description">
+            <b class="text-heading">{{ s.quantity }} x {{ s.description }}</b> · Solicitud #{{ s.partRequestId }}
+          </p>
+          <select class="input-field py-1 text-xs" [attr.aria-label]="'Producto para el repuesto ' + s.description"
+            (change)="setSpareLink(s.partRequestId, $any($event.target).value)">
+            <option value="" [selected]="!linkedSpareLine(s.partRequestId)">No llega en este ingreso</option>
+            @for (line of productLines(); track line) {
+            <option [value]="lines.controls.indexOf(line)" [selected]="linkedSpareLine(s.partRequestId) === line">
+              Línea {{ lines.controls.indexOf(line) + 1 }} · {{ line.controls.product.value!.name }} ({{ line.controls.product.value!.sku }})
+            </option>
+            }
+          </select>
+        </div>
+        }
+      </div>
+    </details>
     }
 
     <!-- 3. Pagos iniciales -->
-    <section class="space-y-2 border-t border-border/60 pt-2">
+    <section class="space-y-2 border-t border-border/60 pt-2"
+      [attr.inert]="createdReceipt() ? '' : null" [class.opacity-60]="createdReceipt()">
       <div class="flex items-center justify-between">
         <h3 class="text-[11px] font-semibold uppercase tracking-wider text-text-subtle">
           Pagos iniciales
@@ -508,7 +552,7 @@
       </div>
 
       <div class="flex items-center gap-2">
-        @if (labelCount() > 0) {
+        @if (labelCount() > 0 && !createdReceipt()) {
         <div class="flex items-center gap-2 text-xs text-body">
           <label for="r-printer" class="font-medium uppercase tracking-wider text-text-subtle">Impresora</label>
           <select id="r-printer" class="input-field w-auto py-1 text-sm" [value]="printer()"
@@ -521,19 +565,12 @@
         }
         <button type="button" (click)="cancel()" [disabled]="saving()"
           class="cursor-pointer rounded-xl border border-border px-4 py-1.5 text-sm font-semibold text-body transition-colors hover:bg-surface-hover hover:text-heading">
-          Cancelar
+          {{ createdReceipt() ? 'Cerrar sin vincular' : 'Cancelar' }}
         </button>
-        @if (createdReceipt()) {
-        <button type="button" (click)="finish()" [disabled]="saving()"
+        <button type="button" (click)="createdReceipt() ? finish() : submit()" [disabled]="saving()"
           class="btn-primary rounded-xl px-4 py-1.5 text-sm font-semibold disabled:opacity-60">
-          {{ saving() ? 'Guardando...' : 'Vincular y cerrar' }}
+          {{ saving() ? 'Guardando...' : createdReceipt() ? 'Vincular y cerrar' : 'Registrar ingreso' }}
         </button>
-        } @else {
-        <button type="button" (click)="submit()" [disabled]="saving()"
-          class="btn-primary rounded-xl px-4 py-1.5 text-sm font-semibold disabled:opacity-60">
-          {{ saving() ? 'Guardando...' : 'Registrar ingreso' }}
-        </button>
-        }
       </div>
     </div>
   </div>
