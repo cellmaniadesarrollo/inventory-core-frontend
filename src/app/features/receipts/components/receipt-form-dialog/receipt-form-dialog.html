@@ -21,8 +21,7 @@
   </div>
 
   <!-- Cuerpo con scroll -->
-  <div class="flex-1 space-y-3 overflow-y-auto px-4 py-3"
-    (wheel)="$any($event.target).type === 'number' ? $any($event.target).blur() : null">
+  <div class="flex-1 space-y-3 overflow-y-auto px-4 py-3">
 
     @if (createdReceipt()) {
     <p class="rounded-xl bg-primary-soft px-3 py-1.5 text-xs text-primary" role="status">
