@@ -6,13 +6,17 @@
       <h2 class="text-xl font-bold tracking-tight text-heading">Nuevo ingreso</h2>
       <p class="text-xs text-body">Registra la compra de productos a un proveedor.</p>
     </div>
-      <button type="button" (click)="openAccessKeyLookup()"
-    class="flex cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface/70 px-3 py-2 text-xs font-semibold text-body transition-colors hover:border-primary hover:text-primary">
-    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-      <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
-    </svg>
-    Importar por clave de acceso
-  </button>
+
+    @if (!createdReceipt()) {
+    <button type="button" (click)="openAccessKeyLookup()"
+      class="flex cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface/70 px-3 py-2 text-xs font-semibold text-body transition-colors hover:border-primary hover:text-primary">
+      <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
+      </svg>
+      Importar por clave de acceso
+    </button>
+    }
+
     <button type="button" (click)="cancel()" aria-label="Cerrar"
       class="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface/70 text-body transition-colors hover:bg-surface-hover hover:text-heading">
       <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -22,14 +26,24 @@
   </div>
 
   <!-- Cuerpo (Contenedor principal con scroll unificado) -->
-  <div class="flex-1 space-y-6 overflow-y-auto px-6 py-4">
-@if (accessKeyData(); as ak) {
-<p class="mb-3 rounded-xl bg-primary-soft px-3 py-2 text-xs text-primary">
-  Factura {{ ak.key.documentNumber }} importada por clave de acceso.
-</p>
-}
+  <div class="flex-1 space-y-6 overflow-y-auto px-6 py-4"
+    (wheel)="$any($event.target).type === 'number' ? $any($event.target).blur() : null">
+
+    @if (createdReceipt()) {
+    <p class="rounded-xl bg-primary-soft px-3 py-2 text-xs text-primary" role="status">
+      Ingreso guardado. Elige qué llegó en este ingreso y presiona "Vincular y cerrar".
+    </p>
+    }
+
+    @if (accessKeyData(); as ak) {
+    <p class="mb-3 rounded-xl bg-primary-soft px-3 py-2 text-xs text-primary">
+      Factura {{ ak.key.documentNumber }} importada por clave de acceso.
+    </p>
+    }
+
     <!-- 1. Datos del documento -->
-    <section class="rounded-2xl border border-border/70 bg-surface/30 p-3.5">
+    <section class="rounded-2xl border border-border/70 bg-surface/30 p-3.5"
+      [attr.inert]="createdReceipt() ? '' : null" [class.opacity-60]="createdReceipt()">
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div class="sm:col-span-3">
           <label class="mb-1 block text-[11px] font-medium uppercase tracking-wider text-text-subtle">Proveedor</label>
@@ -66,18 +80,19 @@
             [formControl]="form.controls.notes"></textarea>
         </div>
 
-<div class="sm:col-span-3">
-  <label class="mb-1 block text-[11px] font-medium uppercase tracking-wider text-text-subtle">
-    Documentos escaneados o fotos (opcional, máx. {{ maxDocs }})
-  </label>
-  <app-image-upload [(files)]="documentFiles" [multiple]="true" [max]="maxDocs" [accept]="docAccept"
-    [maxSizeMb]="10" label="Arrastra la factura o proforma aquí" />
-</div>
+        <div class="sm:col-span-3">
+          <label class="mb-1 block text-[11px] font-medium uppercase tracking-wider text-text-subtle">
+            Documentos escaneados o fotos (opcional, máx. {{ maxDocs }})
+          </label>
+          <app-image-upload [(files)]="documentFiles" [multiple]="true" [max]="maxDocs" [accept]="docAccept"
+            [maxSizeMb]="10" label="Arrastra la factura o proforma aquí" />
+        </div>
       </div>
     </section>
 
     <!-- 2. Productos y Líneas -->
-    <section class="space-y-4">
+    <section class="space-y-4"
+      [attr.inert]="createdReceipt() ? '' : null" [class.opacity-60]="createdReceipt()">
       <div class="flex items-center justify-between">
         <h3 class="text-[11px] font-semibold uppercase tracking-wider text-text-subtle">
           Productos
@@ -238,21 +253,21 @@
             <input type="number" min="0" max="100" step="0.01" class="input-field px-2 py-1 text-sm tabular-nums" [formControl]="c.purchaseTaxRate" />
           </div>
           @if (c.affectsInventory.value) {
-            <div>
-              <label class="mb-1 block truncate text-[10px] font-medium uppercase tracking-wider text-text-subtle">P. venta</label>
-              <input type="number" min="0" step="0.01" class="input-field px-2 py-1 text-sm tabular-nums" [formControl]="c.salePrice" />
-            </div>
-            <div>
-              <label class="mb-1 block truncate text-[10px] font-medium uppercase tracking-wider text-text-subtle">Garantía (d)</label>
-              <input type="number" min="0" step="1" class="input-field px-2 py-1 text-sm tabular-nums" [formControl]="c.warrantyDays" />
-            </div>
-            <div>
-              <label class="mb-1 block truncate text-[10px] font-medium uppercase tracking-wider text-text-subtle" title="Precio de instalación">P. instalación</label>
-              <input type="number" min="0" step="0.01" placeholder="Sin precio"
-                class="input-field px-2 py-1 text-sm tabular-nums" [formControl]="c.installationPrice"
-                (input)="syncInstallation(line)"
-                title="Se guarda en el producto, no en el lote" />
-            </div>
+          <div>
+            <label class="mb-1 block truncate text-[10px] font-medium uppercase tracking-wider text-text-subtle">P. venta</label>
+            <input type="number" min="0" step="0.01" class="input-field px-2 py-1 text-sm tabular-nums" [formControl]="c.salePrice" />
+          </div>
+          <div>
+            <label class="mb-1 block truncate text-[10px] font-medium uppercase tracking-wider text-text-subtle">Garantía (d)</label>
+            <input type="number" min="0" step="1" class="input-field px-2 py-1 text-sm tabular-nums" [formControl]="c.warrantyDays" />
+          </div>
+          <div>
+            <label class="mb-1 block truncate text-[10px] font-medium uppercase tracking-wider text-text-subtle" title="Precio de instalación">P. instalación</label>
+            <input type="number" min="0" step="0.01" placeholder="Sin precio"
+              class="input-field px-2 py-1 text-sm tabular-nums" [formControl]="c.installationPrice"
+              (input)="syncInstallation(line)"
+              title="Se guarda en el producto, no en el lote" />
+          </div>
           }
         </div>
 
@@ -338,43 +353,43 @@
               class="input-field w-20 py-1 text-sm tabular-nums" aria-label="Cantidad de etiquetas" />
           </label>
           }
-@if (canPublishShopify(c.product.value!.id)) {
-<label class="flex cursor-pointer items-center gap-2 font-semibold text-body">
-  <input type="checkbox" class="h-4 w-4 rounded border-border accent-primary" [formControl]="c.publishToShopify" />
-  Publicar en Shopify
-</label>
-} @else if (shopifyLabel(c.product.value!.id); as sl) {
-<span class="inline-flex items-center gap-1.5 rounded-full bg-sky-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700 dark:text-sky-300">
-  Ya está en Shopify: {{ sl }}
-</span>
-}
+          @if (canPublishShopify(c.product.value!.id)) {
+          <label class="flex cursor-pointer items-center gap-2 font-semibold text-body">
+            <input type="checkbox" class="h-4 w-4 rounded border-border accent-primary" [formControl]="c.publishToShopify" />
+            Publicar en Shopify
+          </label>
+          } @else if (shopifyLabel(c.product.value!.id); as sl) {
+          <span class="inline-flex items-center gap-1.5 rounded-full bg-sky-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700 dark:text-sky-300">
+            Ya está en Shopify: {{ sl }}
+          </span>
+          }
         </div>
         }
 
         <!-- Opciones de venta + subtotal -->
         <div class="flex flex-wrap items-start justify-between gap-3">
           @if (c.affectsInventory.value) {
-            <details class="text-xs text-body">
-              <summary class="cursor-pointer select-none font-semibold text-text-subtle hover:text-heading">Opciones de venta</summary>
-              <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1.5">
-                <label class="flex cursor-pointer items-center gap-2">
-                  <input type="checkbox" class="h-4 w-4 rounded border-border accent-primary" [formControl]="c.hasTax" />
-                  Incluye impuesto
-                </label>
-                <label class="flex cursor-pointer items-center gap-2">
-                  <input type="checkbox" class="h-4 w-4 rounded border-border accent-primary" [formControl]="c.priceIncludesTax" />
-                  Precio incluye impuesto
-                </label>
-                <label class="flex cursor-pointer items-center gap-2">
-                  <input type="checkbox" class="h-4 w-4 rounded border-border accent-primary" [formControl]="c.billableInSales" />
-                  Facturable en ventas
-                </label>
-                <label class="flex cursor-pointer items-center gap-2">
-                  <input type="checkbox" class="h-4 w-4 rounded border-border accent-primary" [formControl]="c.billableInRepairOrders" />
-                  Facturable en reparaciones
-                </label>
-              </div>
-            </details>
+          <details class="text-xs text-body">
+            <summary class="cursor-pointer select-none font-semibold text-text-subtle hover:text-heading">Opciones de venta</summary>
+            <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1.5">
+              <label class="flex cursor-pointer items-center gap-2">
+                <input type="checkbox" class="h-4 w-4 rounded border-border accent-primary" [formControl]="c.hasTax" />
+                Incluye impuesto
+              </label>
+              <label class="flex cursor-pointer items-center gap-2">
+                <input type="checkbox" class="h-4 w-4 rounded border-border accent-primary" [formControl]="c.priceIncludesTax" />
+                Precio incluye impuesto
+              </label>
+              <label class="flex cursor-pointer items-center gap-2">
+                <input type="checkbox" class="h-4 w-4 rounded border-border accent-primary" [formControl]="c.billableInSales" />
+                Facturable en ventas
+              </label>
+              <label class="flex cursor-pointer items-center gap-2">
+                <input type="checkbox" class="h-4 w-4 rounded border-border accent-primary" [formControl]="c.billableInRepairOrders" />
+                Facturable en reparaciones
+              </label>
+            </div>
+          </details>
           }
 
           <p class="ml-auto text-xs text-text-subtle">
@@ -387,30 +402,62 @@
     </section>
 
     @if (pendingOrders().length) {
-      <section class="space-y-2">
-        <h3 class="text-[11px] font-semibold uppercase tracking-wider text-text-subtle">Pedidos pendientes</h3>
+    <details class="rounded-xl border border-border/70" [open]="!!createdReceipt()">
+      <summary class="cursor-pointer select-none px-3 py-2 text-xs font-semibold text-body hover:text-primary">
+        Pedidos de clientes
+        <span class="ml-1 rounded-full bg-primary-soft px-2 py-0.5 text-[10px] text-primary">{{ pendingOrders().length }}</span>
+      </summary>
+      <div class="max-h-[25dvh] divide-y divide-border/60 overflow-y-auto border-t border-border/60 px-3">
         @for (p of pendingOrders(); track p.lineId) {
-        <div class="grid items-center gap-2 rounded-xl border border-border/70 p-3 text-sm sm:grid-cols-2">
-          <div>
-            <p class="font-semibold text-heading">{{ p.quantity }} x {{ p.description }}</p>
-            <p class="text-xs text-body">Pedido {{ p.number }}, {{ p.customerName }}</p>
-          </div>
-          <select class="input-field text-sm" [attr.aria-label]="'Producto para el pedido ' + p.number"
+        <div class="grid items-center gap-2 py-2 sm:grid-cols-2">
+          <p class="truncate text-xs text-body" [title]="p.description + ' · ' + p.customerName">
+            <b class="text-heading">{{ p.quantity }} x {{ p.description }}</b> · Pedido {{ p.number }}, {{ p.customerName }}
+          </p>
+          <select class="input-field py-1 text-xs" [attr.aria-label]="'Producto para el pedido ' + p.number"
             (change)="setOrderLink(p.lineId, $any($event.target).value)">
             <option value="" [selected]="!linkedLine(p.lineId)">No llega en este ingreso</option>
             @for (line of productLines(); track line) {
             <option [value]="lines.controls.indexOf(line)" [selected]="linkedLine(p.lineId) === line">
-              {{ line.controls.product.value!.name }} ({{ line.controls.product.value!.sku }}) · línea {{ lines.controls.indexOf(line) + 1 }}
+              Línea {{ lines.controls.indexOf(line) + 1 }} · {{ line.controls.product.value!.name }} ({{ line.controls.product.value!.sku }})
             </option>
             }
           </select>
         </div>
         }
-      </section>
+      </div>
+    </details>
     }
 
-    <!-- 3. Pagos iniciales (Ahora integrado de forma limpia dentro del scroll) -->
-    <section class="space-y-3 pt-4 border-t border-border/60">
+    @if (pendingSpares().length) {
+    <details class="rounded-xl border border-border/70" [open]="!!createdReceipt()">
+      <summary class="cursor-pointer select-none px-3 py-2 text-xs font-semibold text-body hover:text-primary">
+        Repuestos de órdenes de reparación
+        <span class="ml-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] text-amber-700 dark:text-amber-300">{{ pendingSpares().length }}</span>
+      </summary>
+      <div class="max-h-[25dvh] divide-y divide-border/60 overflow-y-auto border-t border-border/60 px-3">
+        @for (s of pendingSpares(); track s.partRequestId) {
+        <div class="grid items-center gap-2 py-2 sm:grid-cols-2">
+          <p class="truncate text-xs text-body" [title]="s.description">
+            <b class="text-heading">{{ s.quantity }} x {{ s.description }}</b> · Solicitud #{{ s.partRequestId }}
+          </p>
+          <select class="input-field py-1 text-xs" [attr.aria-label]="'Producto para el repuesto ' + s.description"
+            (change)="setSpareLink(s.partRequestId, $any($event.target).value)">
+            <option value="" [selected]="!linkedSpareLine(s.partRequestId)">No llega en este ingreso</option>
+            @for (line of productLines(); track line) {
+            <option [value]="lines.controls.indexOf(line)" [selected]="linkedSpareLine(s.partRequestId) === line">
+              Línea {{ lines.controls.indexOf(line) + 1 }} · {{ line.controls.product.value!.name }} ({{ line.controls.product.value!.sku }})
+            </option>
+            }
+          </select>
+        </div>
+        }
+      </div>
+    </details>
+    }
+
+    <!-- 3. Pagos iniciales -->
+    <section class="space-y-3 border-t border-border/60 pt-4"
+      [attr.inert]="createdReceipt() ? '' : null" [class.opacity-60]="createdReceipt()">
       <div class="flex items-center justify-between">
         <h3 class="text-[11px] font-semibold uppercase tracking-wider text-text-subtle">
           Pagos iniciales
@@ -498,16 +545,16 @@
           Total pagos:
           <b class="tabular-nums text-heading">{{ paymentsTotal() | number: '1.2-2' }}</b>
         </span>
-@let inv = totals().total;
-@if (paymentsExceed()) {
-  <span class="font-medium text-red-600 dark:text-red-400">
-    Superan el total del ingreso ({{ inv | number: '1.2-2' }})
-  </span>
-} @else {
-  <span class="text-text-subtle">
-    Restante: {{ (inv - paymentsTotal()) | number: '1.2-2' }}
-  </span>
-}
+        @let inv = totals().total;
+        @if (paymentsExceed()) {
+        <span class="font-medium text-red-600 dark:text-red-400">
+          Superan el total del ingreso ({{ inv | number: '1.2-2' }})
+        </span>
+        } @else {
+        <span class="text-text-subtle">
+          Restante: {{ (inv - paymentsTotal()) | number: '1.2-2' }}
+        </span>
+        }
       </div>
       }
     </section>
@@ -531,7 +578,7 @@
       </div>
 
       <div class="flex items-center gap-2">
-        @if (labelCount() > 0) {
+        @if (labelCount() > 0 && !createdReceipt()) {
         <div class="flex items-center gap-2 text-xs text-body">
           <label for="r-printer" class="font-medium uppercase tracking-wider text-text-subtle">Impresora</label>
           <select id="r-printer" class="input-field w-auto py-1.5 text-sm" [value]="printer()"
@@ -544,11 +591,11 @@
         }
         <button type="button" (click)="cancel()" [disabled]="saving()"
           class="cursor-pointer rounded-xl border border-border px-5 py-2 text-sm font-semibold text-body transition-colors hover:bg-surface-hover hover:text-heading">
-          Cancelar
+          {{ createdReceipt() ? 'Cerrar sin vincular' : 'Cancelar' }}
         </button>
-        <button type="button" (click)="submit()" [disabled]="saving()"
+        <button type="button" (click)="createdReceipt() ? finish() : submit()" [disabled]="saving()"
           class="btn-primary rounded-xl px-5 py-2 text-sm font-semibold disabled:opacity-60">
-          {{ saving() ? 'Guardando...' : 'Registrar ingreso' }}
+          {{ saving() ? 'Guardando...' : createdReceipt() ? 'Vincular y cerrar' : 'Registrar ingreso' }}
         </button>
       </div>
     </div>
