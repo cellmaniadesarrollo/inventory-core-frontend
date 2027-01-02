@@ -199,9 +199,7 @@ export class InvoiceForm {
     const inv = { sub: 0, vat: 0, disc: 0, count: 0 };
     const rec = { sub: 0, vat: 0, disc: 0, count: 0 };
     for (const l of (this.value().lines ?? []) as any[]) {
-      const { base, baseExact, discount: d } = this.calc(l);
-      // IVA sobre la base SIN redondear; se redondea una vez por línea.
-      const vat = Math.round((baseExact * VAT_PCT) / 100);
+      const { base, vat, discount: d } = this.calc(l);
       const t = l.billable ? inv : rec;
       t.sub += base;
       t.disc += d;
@@ -385,19 +383,63 @@ export class InvoiceForm {
    * El valor oficial lo calcula el servidor.
    */
   private calc(l: any) {
-    const grossExact = Number(l.quantity) * Number(l.unitPrice) * 100; // centavos SIN redondear
+    const grossExact = Number(l.quantity) * Number(l.unitPrice) * 100; // centavos sin IVA
     const gross = cents(Number(l.quantity) * Number(l.unitPrice));
-    const dsc = l.discountId ? this.discounts().find((x) => x.id === l.discountId) : undefined;
-    // Factura y recibo llevan IVA.
-    const vatPct = VAT_PCT;
-    const rawExact = !dsc
-      ? 0
-      : dsc.valueKind === 'PERCENT'
-        ? (grossExact * Number(dsc.value)) / 100
-        : (Number(dsc.value) * 100) / (1 + vatPct / 100);
-    const dExact = Math.min(rawExact, grossExact);
-    const d = Math.min(Math.round(rawExact), gross);
-    return { gross, discount: d, base: gross - d, baseExact: grossExact - dExact };
+    const factor = 1 + VAT_PCT / 100;
+    const grossWithVat = grossExact * factor;
+    const ids: string[] = l.discountIds ?? [];
+
+    // Suma de descuentos CON IVA
+    const discWithVat = Math.min(
+      ids.reduce((sum, id) => {
+        const d = this.discounts().find((x) => x.id === id);
+        if (!d) return sum;
+        return sum + (d.valueKind === 'PERCENT'
+          ? (grossWithVat * Number(d.value)) / 100
+          : Number(d.value) * 100);
+      }, 0),
+      grossWithVat,
+    );
+
+    if (discWithVat === 0) {
+      const vat = Math.round((grossExact * VAT_PCT) / 100);
+      return { gross, discount: 0, discountExact: 0, base: gross, vat };
+    }
+
+    const total = Math.round(grossWithVat - discWithVat); // 5000 - 50 = 4950
+    const base = Math.round(total / factor);              // 4304
+    return {
+      gross,
+      discount: Math.max(gross - base, 0),                // 44
+      discountExact: discWithVat / factor,                // 43.47...
+      base,
+      vat: total - base,                                  // 646
+    };
+  }
+
+  /** Descuento sin IVA de la línea, cortado a 4 decimales. */
+  lineDiscount(i: number): string {
+    const l = (this.value().lines ?? [])[i];
+    if (!l) return '0.0000';
+    return (Math.floor(this.calc(l).discountExact * 100 + 1e-6) / 10000).toFixed(4);
+  }
+
+  /** Descuentos agregados a la línea (pueden repetirse). */
+  lineDiscounts(i: number): DiscountOption[] {
+    const ids: string[] = (this.value().lines ?? [])[i]?.discountIds ?? [];
+    return ids.flatMap((id) => this.discounts().find((d) => d.id === id) ?? []);
+  }
+
+  addDiscount(i: number, select: HTMLSelectElement) {
+    if (!select.value) return;
+    const ctrl = this.lines.at(i).get('discountIds')!;
+    ctrl.setValue([...ctrl.value, select.value]);
+    select.value = ''; // permite volver a elegir el mismo
+  }
+
+  removeDiscount(i: number, index: number) {
+    const ctrl = this.lines.at(i).get('discountIds')!;
+    ctrl.setValue((ctrl.value as string[]).filter((_, n) => n !== index));
   }
 
   /** Subtotal (sin IVA) de la línea i, para mostrar en la fila. */
@@ -433,7 +475,7 @@ export class InvoiceForm {
       // Solo se copia al control; el cálculo oficial lo hace el servidor.
       unitPrice: [unitPrice, [Validators.required, Validators.min(0)]],
       /** Descuento elegido del catálogo ('' = ninguno). El servidor calcula el monto. */
-      discountId: [''],
+      discountIds: this.fb.control<string[]>([]),
       // IVA fijo al 15% en toda línea; no se puede cambiar.
       vatRateCode: [VAT_CODE, [Validators.required]],
       /** true = factura SRI, false = recibo. En productos del sistema lo define el lote. */
@@ -797,7 +839,7 @@ export class InvoiceForm {
             description: l.description.trim(),
             quantity: Number(l.quantity),
             unitPrice: Number(l.unitPrice),
-            discountId: l.discountId || undefined,
+            discountIds: l.discountIds.length ? l.discountIds : undefined,
             vatRateCode: l.vatRateCode,
           })),
           payments: [
@@ -828,7 +870,7 @@ export class InvoiceForm {
             description: l.description.trim(),
             quantity: Number(l.quantity),
             unitPrice: withVat(Number(l.unitPrice)),
-            discountId: l.discountId || undefined,
+            discountIds: l.discountIds.length ? l.discountIds : undefined,
           })),
         } satisfies CreateSaleReceiptRequest)
       : of(null);
@@ -860,8 +902,8 @@ export class InvoiceForm {
       if (!d) return;
       this.discounts.update((list) => [...list, d]);
       for (const line of this.lines.controls) {
-        const ctrl = line.get('discountId')!;
-        if (!ctrl.value) ctrl.setValue(d.id);
+        const ctrl = line.get('discountIds')!;
+        if (!ctrl.value.length) ctrl.setValue([d.id]);
       }
     });
   }
