@@ -12,7 +12,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal, toObservable } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
   Subscription,
@@ -22,6 +22,7 @@ import {
   filter,
   map,
   of,
+  startWith,
   switchMap,
   take,
   timer,
@@ -32,6 +33,7 @@ import {
   CreateProductResponse,
   NewDataResponse,
   ProductModel,
+  SuggestedModel,
   TrackingMode,
 } from '../../types/product.types';
 import { AuthService } from '../../../../core/services/auth.service';
@@ -153,6 +155,44 @@ export class ProductFormDialog {
   readonly loadingModels = signal(false);
   readonly selected = signal<SelectedModel[]>([]);
 
+  // ===== Sugerencias de compatibilidad =====
+  private readonly nameId = toSignal(this.form.controls.productNameId.valueChanges, {
+    initialValue: '',
+  });
+
+  // Solo cambia si cambian el nombre, el tipo o el primer modelo
+  private readonly compatKey = computed(() => {
+    const name = this.nameId();
+    const type = this.typeId();
+    const model = this.selected()[0]?.id;
+    return name && type && model && !this.isDevice() ? `${name}|${type}|${model}` : null;
+  });
+
+  private readonly compatible = toSignal(
+    toObservable(this.compatKey).pipe(
+      switchMap(key => {
+        if (!key) return of([] as SuggestedModel[]);
+        const [name, type, model] = key.split('|');
+        return this.service.getCompatibleModels(name, type, Number(model)).pipe(
+          catchError(() => of([] as SuggestedModel[])),
+          startWith([] as SuggestedModel[]), // limpia las anteriores mientras carga
+        );
+      }),
+    ),
+    { initialValue: [] as SuggestedModel[] },
+  );
+
+  // Las ya elegidas no se vuelven a sugerir
+  readonly suggestions = computed(() => this.compatible().filter(m => !this.isSelected(m)));
+
+  addSuggestions(list: SuggestedModel[]) {
+    this.rebaseScroll();
+    const items: SelectedModel[] = list
+      .filter(m => !this.isSelected(m))
+      .map(m => ({ id: m.id, name: m.name, brandName: m.brandName, color: this.colorFor(m.brandId) }));
+    this.selected.update(current => [...current, ...items]);
+  }
+
   readonly open = signal(false);
   readonly activeIndex = signal(-1);
   readonly boxWidth = signal(0);
@@ -196,7 +236,7 @@ export class ProductFormDialog {
 
     // Búsqueda de modelos con debounce
     this.search.valueChanges
-      .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed())
+      .pipe(debounceTime(300), takeUntilDestroyed())
       .subscribe(() => this.loadModels());
 
     // billableInRepairOrders depende de billableInSales
@@ -315,23 +355,25 @@ export class ProductFormDialog {
     this.search.setValue('', { emitEvent: false });
     this.closePanel();
 
-    if (id === null) {
-      this.models.set([]);
-      return;
-    }
-    this.brandColor.set(this.colorFor(id));
+    if (id !== null) this.brandColor.set(this.colorFor(id));
+    this.models.set([]);
     this.loadModels();
   }
 
   private loadModels() {
     this.modelsSub?.unsubscribe();
     const id = this.brandId();
-    if (id === null) {
+    const term = this.search.value.trim();
+
+    if (id === null && term.length < 3) {
       this.models.set([]);
+      this.activeIndex.set(-1);
+      this.loadingModels.set(false);
       return;
     }
+
     this.loadingModels.set(true);
-    this.modelsSub = this.service.getModels(id, this.search.value.trim() || undefined).subscribe({
+    this.modelsSub = this.service.getModels(id, term || undefined).subscribe({
       next: list => {
         this.models.set(list);
         this.activeIndex.set(list.length ? 0 : -1);
@@ -348,7 +390,6 @@ export class ProductFormDialog {
   }
 
   openPanel() {
-    if (this.brandId() === null) return;
     this.boxWidth.set(this.box()?.nativeElement.offsetWidth ?? 0);
     if (!this.open()) {
       this.rebaseScroll();
@@ -445,18 +486,22 @@ export class ProductFormDialog {
 
   toggleModel(m: ProductModel) {
     this.rebaseScroll();
+
     if (this.isSelected(m)) {
       this.removeModel(m.id);
     } else {
-      const item: SelectedModel = { ...m, brandName: this.brandName(), color: this.brandColor() };
-      if (this.isDevice()) {
-        this.selected.set([item]);
-        this.closePanel();
-      } else {
-        this.selected.update(list => [...list, item]);
-      }
+      const item: SelectedModel = {
+        ...m,
+        brandName: m.brandName ?? this.brandName(),
+        color: m.brandId ? this.colorFor(m.brandId) : this.brandColor(),
+      };
+      this.selected.update(list => (this.isDevice() ? [item] : [...list, item]));
     }
-    this.searchInput()?.nativeElement.focus({ preventScroll: true });
+
+    // Vacía el buscador, cierra la lista y quita el foco
+    this.search.setValue('');
+    this.closePanel();
+    this.searchInput()?.nativeElement.blur();
   }
 
   removeModel(id: number) {

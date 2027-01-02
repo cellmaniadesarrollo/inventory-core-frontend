@@ -33,6 +33,9 @@ export interface Brand {
 export interface ProductModel {
     id: number;
     name: string;
+    brandId?: number;
+    brandName?: string;
+    technicalCodes?: string | null;
 }
 
 export interface SpecOption extends CatalogItem {
@@ -385,4 +388,8 @@ export interface ProductMovement {
     referenceId: string | null;
     createdById: string | null;
     occurredAt: string;
+}
+
+export interface SuggestedModel extends CompatModel {
+    uses: number;
 }

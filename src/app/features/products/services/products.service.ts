@@ -11,6 +11,7 @@ import {
     ProductListQuery,
     ProductListResponse,
     ProductModel,
+    SuggestedModel,
     UpdateProductRequest,
 } from '../types/product.types';
 
@@ -24,8 +25,9 @@ export class ProductsService {
         return this.http.get<NewDataResponse>(`${this.base}/new-data`);
     }
 
-    getModels(brandId: number, search?: string) {
-        let params = new HttpParams().set('brandId', brandId);
+    getModels(brandId: number | null, search?: string) {
+        let params = new HttpParams();
+        if (brandId !== null) params = params.set('brandId', brandId);
         if (search) params = params.set('search', search);
         return this.http.get<ProductModel[]>(`${this.base}/models`, { params });
     }
@@ -89,5 +91,11 @@ export class ProductsService {
     reorderImages(productId: string, imageIds: string[]) {
         return this.http.put<unknown>(`${this.base}/products/${productId}/images/order`, { imageIds });
     }
-
+    getCompatibleModels(productNameId: string, productTypeId: string, modelId: number) {
+        const params = new HttpParams()
+            .set('productNameId', productNameId)
+            .set('productTypeId', productTypeId)
+            .set('modelId', modelId);
+        return this.http.get<SuggestedModel[]>(`${this.base}/products/compatible-models`, { params });
+    }
 }
