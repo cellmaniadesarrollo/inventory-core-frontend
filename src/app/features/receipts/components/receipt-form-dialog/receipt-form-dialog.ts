@@ -1,6 +1,6 @@
 import { Dialog, DialogRef } from '@angular/cdk/dialog';
 import { DecimalPipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectorRef, Component, computed, inject, signal } from '@angular/core';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Observable, catchError, concatMap, from, map, of, switchMap, toArray } from 'rxjs';
 import { Autocomplete } from '../../../../shared/components/autocomplete/autocomplete';
@@ -84,6 +84,7 @@ export class ReceiptFormDialog {
   private readonly shopify = inject(ShopifyProductsService);
   private readonly printJobs = inject(PrintJobsStore);
 
+  private readonly cdr = inject(ChangeDetectorRef);
   /** Se genera al abrir: si el guardado se reintenta, el backend lo trata como el mismo ingreso */
   private readonly clientRequestId = crypto.randomUUID();
 
@@ -144,7 +145,19 @@ export class ReceiptFormDialog {
   >([]);
   readonly orderLinks = signal<Record<string, LineGroup>>({});
   readonly createdReceipt = signal<Receipt | null>(null);
+  private readonly hueSeed = Math.random() * 360;
+  private hueCount = 0;
+  private readonly hues = new WeakMap<LineGroup, number>();
 
+  lineHue(line: LineGroup): number {
+    let h = this.hues.get(line);
+    if (h === undefined) {
+      // 137.5° (ángulo áureo) separa bien los colores consecutivos
+      h = Math.round((this.hueSeed + this.hueCount++ * 137.5) % 360);
+      this.hues.set(line, h);
+    }
+    return h;
+  }
   constructor() {
     this.api.getNewData().subscribe({
       next: d => {
@@ -274,7 +287,10 @@ export class ReceiptFormDialog {
         autoFocus: 'first-tabbable',
       })
       .closed.subscribe(ok => {
-        if (ok) accept();
+        if (ok) {
+          accept();
+          this.cdr.markForCheck(); // repinta tras modificar el FormArray
+        }
       });
   }
 
@@ -318,7 +334,7 @@ export class ReceiptFormDialog {
     this.confirmRepeated(p, () => {
       const line = newLine();
       this.applyProduct(line, p);
-      this.lines.push(line);
+      this.lines.insert(0, line);
       this.error.set(null);
     });
   }
@@ -823,7 +839,7 @@ export class ReceiptFormDialog {
   addNonInventoryLine() {
     const line = newLine();
     line.controls.affectsInventory.setValue(false);
-    this.lines.push(line);
+    this.lines.insert(0, line);
     this.error.set(null);
   }
 
@@ -953,7 +969,7 @@ export class ReceiptFormDialog {
     }
   }
 
-    // ===== Pedidos pendientes =====
+  // ===== Pedidos pendientes =====
   productLines(): LineGroup[] {
     return this.lines.controls.filter(
       (l) => l.controls.affectsInventory.value && !!l.controls.product.value,
@@ -1019,5 +1035,11 @@ export class ReceiptFormDialog {
       map((results) => results.filter(Boolean)),
       catchError((e) => of([this.message(e, 'No se pudieron vincular los pedidos')])),
     );
+  }
+  lotInfo(line: LineGroup): { n: number; total: number } | null {
+    const id = line.controls.product.value?.id;
+    if (!id) return null;
+    const same = this.lines.controls.filter(l => l.controls.product.value?.id === id);
+    return same.length > 1 ? { n: same.indexOf(line) + 1, total: same.length } : null;
   }
 }
